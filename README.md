@@ -1,0 +1,44 @@
+# USB Helpdesk AI 1.0
+
+Tiện ích WPF cho Windows 10/11 x64. Mở Start.exe để đọc log trên máy được phép hỗ trợ. Không cài dịch vụ, không tự sửa lỗi, không chạy lệnh từ AI.
+
+## Lấy bộ chạy
+
+- Vào [Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions), chọn lần chạy Windows portable thành công, tải artifact USB-Helpdesk-AI-win-x64 khi đã đăng nhập GitHub. Giải nén **toàn bộ** vào thư mục riêng trên USB. Giữ nguyên DLL cạnh Start.exe.
+- Hoặc tải [mã nguồn ZIP](https://github.com/peppa2k3/usb_helpdesk_ai/archive/refs/heads/main.zip), giải nén trên máy build Windows có .NET SDK 10 x64. Mở PowerShell ở thư mục chứa build.ps1, chạy ./build.ps1 và chép toàn bộ nội dung out lên USB. Đổi tên out cũ trước khi build lại. Máy khách không cần SDK.
+- Nếu chính sách chặn script, có thể dùng trực tiếp hai lệnh dưới đây từ thư mục dự án và tự tạo thư mục engine, models trong out. Chỉ dùng thư mục đích mới.
+
+~~~powershell
+dotnet run --project tests -c Release
+dotnet publish src -c Release -r win-x64 --self-contained true -o out -p:DebugType=None
+~~~
+
+## Quy trình một ca hỗ trợ
+
+1. Cắm USB, mở Start.exe bằng tài khoản thường. Xem System và Application trong 24 giờ qua. Chọn 6, 24, 72 hoặc 168 giờ rồi nhấn Quét lại. Khi đổi ngôn ngữ ứng dụng quét lại và xóa kết quả AI cũ. Xuất báo cáo trước nếu cần giữ lại.
+2. Mỗi kênh lấy tối đa 500 sự kiện Critical, Error, Warning mới nhất. Ứng dụng gom theo kênh, nguồn và ID, hiển thị giờ UTC gần nhất, số lần và gợi ý. Đối chiếu với thời điểm người dùng gặp lỗi. Nếu báo thiếu quyền, nhờ quản trị viên cấp quyền đọc log phù hợp. Không chạy USB chưa xác minh với quyền quản trị.
+3. Kiểm tra tab Dữ liệu gửi AI. Chỉ tối đa 20 nhóm gần nhất, thời gian, dung lượng trống, trạng thái thu thập và ngôn ngữ được đưa vào phần dữ liệu chẩn đoán. Nguồn ngoài danh sách cho phép đổi thành other. Không lấy nội dung thông báo, tên máy, tên tài khoản hay log Security. Giá trị -1 là không đọc được.
+4. Chọn chế độ và nhấn Phân tích AI. Xác minh kết luận trong Event Viewer. Ví dụ Kernel-Power 41 chỉ ghi nhận tắt máy bất thường.
+5. Xuất HTML hoặc JSON qua hộp thoại lưu. Báo cáo có tên nguồn đầy đủ và nhận định AI, cần lưu trữ theo chính sách công ty. Đóng ứng dụng trước khi tháo USB.
+
+## Cấu hình AI
+
+| Chế độ | Hành vi |
+| --- | --- |
+| AUTO | Để trống Model ID để chạy USB. Nếu có model, thử endpoint đã chọn sau khi xác nhận. Từ chối hoặc lỗi gọi API sẽ chuyển sang USB. URL sai cần sửa trước. |
+| ONLINE | Chọn OpenAI, Gemini, Grok hoặc Custom. Nhập Model ID hỗ trợ Chat Completions và API key của nhà cung cấp. |
+| LAN | Nhập Base URL HTTPS của máy chủ nội bộ đã được duyệt, ví dụ https://ai.example.internal/v1, Model ID và key nếu cần. Cần chứng chỉ được máy tin cậy. Người vận hành kiểm tra URL thuộc LAN. |
+| OFFLINE | Chỉ chạy model trên máy khách. Không cần Internet, tài khoản hay API key của nhà cung cấp. |
+
+Giao thức POST Base URL + /chat/completions, Bearer, messages system/user, phản hồi choices[0].message.content. Một số model chỉ hỗ trợ API khác. Không nhập đường dẫn đầy đủ đến chat/completions. Không tự chuyển sang nhà cung cấp bên ngoài khác. Key và cấu hình không ghi ra đĩa, nhập lại mỗi phiên. Đổi URL sẽ xóa key. Chỉ gửi dữ liệu khi được phép. API có thể tính phí. Khi timeout máy chủ vẫn có thể đã nhận yêu cầu.
+
+## Chuẩn bị AI không Internet một lần trên máy tin cậy
+
+1. Tải gói Windows x64 CPU phù hợp CPU máy khách từ [llama.cpp Releases](https://github.com/ggml-org/llama.cpp/releases). Giải nén llama-server.exe cùng toàn bộ DLL vào out/engine hoặc engine cạnh Start.exe. Kiểm tra nguồn gốc, checksum và yêu cầu runtime của gói.
+2. Tải một model Instruct GGUF một tệp, ví dụ [Qwen2.5-1.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/tree/main). Chép tệp .gguf vào models cạnh Start.exe. Kiểm tra giấy phép trước khi phân phối. Không dùng model chia nhiều phần. Model và runtime không nằm trong bản build.
+3. Chọn OFFLINE trên máy thử đã ngắt mạng. Agent chọn tệp lớn nhất thỏa RAM trống lớn hơn 2304 MiB + 1,15 lần kích thước tệp. Đây là ước lượng. Nếu máy thiếu RAM, ứng dụng vẫn cho đọc log và xuất báo cáo. Máy yếu nên dùng model nhỏ.
+4. llama-server chỉ lắng nghe 127.0.0.1 trên cổng tạm, dùng khóa ngẫu nhiên, CPU tối đa 6 luồng, context 4096. Chờ nạp tối đa 3 phút và trả lời tối đa 5 phút. Sau khi hoàn tất hoặc hủy, ứng dụng dừng tiến trình do nó tạo. Nếu Windows đóng ứng dụng đột ngột, kiểm tra tiến trình còn sót trước khi tháo USB.
+
+## Kiểm tra trước khi triển khai
+
+Chạy trên máy Windows thử nghiệm, so sánh số lượng với Event Viewer trong cùng khoảng thời gian và giới hạn. Thử kênh bị từ chối quyền, rút mạng trước khi mở app, hủy khi nạp model, thử API với dữ liệu được phép, kiểm tra báo cáo HTML và JSON. Bộ kiểm thử trong tests dùng dữ liệu giả và HTTP giả lập. Chưa có ký số, phân tích dump, kiểm tra SMART trực tiếp hoặc tự động sửa lỗi.
