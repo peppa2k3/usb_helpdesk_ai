@@ -1,0 +1,14 @@
+bin/
+obj/
+out/
+.vs/
+reports/
+models/
+engine/
+*.gguf
+*.evtx
+*.dmp
+*.zip
+*.user
+.env*
+settings.json
