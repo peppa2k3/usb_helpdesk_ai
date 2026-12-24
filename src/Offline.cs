@@ -9,16 +9,16 @@ namespace Helpdesk;
 
 static class Offline
 {
-    public static async Task<string> Run(string evidence, bool vi, CancellationToken ct)
+    public static async Task<(string Provider,string Reply)> Run(string evidence, bool vi, CancellationToken ct)
     {
         string root = AppContext.BaseDirectory;
         string dir = Path.Combine(root,"engine");
         string exe = Path.Combine(dir,"llama-server.exe");
         var models = new DirectoryInfo(Path.Combine(root,"models"));
         if (!File.Exists(exe) || !models.Exists || !models.GetFiles("*.gguf").Any())
-            return vi ? "Thiếu engine/llama-server.exe hoặc models/*.gguf." : "Missing engine/llama-server.exe or models/*.gguf.";
+            return ("", vi ? "Thiếu engine/llama-server.exe hoặc models/*.gguf." : "Missing engine/llama-server.exe or models/*.gguf.");
         var model = Ai.Choose(models.GetFiles("*.gguf"),Scan.FreeMB());
-        if (model == null) return vi ? "Không đủ RAM trống cho model." : "Insufficient available RAM for model.";
+        if (model == null) return ("", vi ? "Không đủ RAM trống cho model." : "Insufficient available RAM for model.");
         ct.ThrowIfCancellationRequested();
         int port;
         using (var listener = new TcpListener(IPAddress.Loopback,0))
@@ -52,8 +52,8 @@ static class Offline
                 catch (HttpRequestException) { }
             }
             if (process.HasExited) throw new InvalidOperationException();
-            return "OFFLINE · " + model.Name + Environment.NewLine +
-                await Ai.Ask(client,new Uri(client.BaseAddress,"v1/chat/completions"),token,"helpdesk",evidence,ct);
+            return ("OFFLINE · " + model.Name,
+                await Ai.Ask(client,new Uri(client.BaseAddress,"v1/chat/completions"),token,"helpdesk",evidence,ct));
         }
         finally
         {

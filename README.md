@@ -1,10 +1,20 @@
-# USB Helpdesk AI 1.1
+# USB Helpdesk AI 1.2
 
 Tiện ích WPF cho Windows 10/11 x64. Mở Start.exe để đọc log trên máy được phép hỗ trợ. Không cài dịch vụ, không tự sửa lỗi, không chạy lệnh từ AI.
 
-## Điểm mới và cách kiểm thử V1.1
+## Thử V1.2 trên nhánh feature/v1.2-case-chat
 
-Bản thử nghiệm trên nhánh feature/v1.1-diagnostics. Chọn lần build đúng nhánh trong Actions. Giải nén vào thư mục mới để giữ nguyên bản 1.0.
+[Xem thay đổi](CHANGELOG.md) · [Thứ tự review và merge](VERSIONING.md)
+
+1. Mở BUILD.txt để kiểm tra phiên bản và commit. Giải nén riêng từng bản. Chọn endpoint và model hoặc chuẩn bị engine và models như bên dưới.
+2. Mở tab **Hỏi AI** sau khi quét và thử hỏi “Sự kiện nào gần nhất có thể liên quan đến lúc máy treo?”. Có thể hỏi trực tiếp hoặc bấm Phân tích AI trước.
+3. Với câu tiếp theo, chọn **Kèm 2 lượt gần nhất** nếu cần. Kiểm tra hộp xác nhận khi dùng API. Phần Previous chỉ giữ tối đa 180 ký tự mỗi câu hỏi và 450 ký tự mỗi câu trả lời. Tùy chọn này mặc định tắt. Lịch sử có thể chứa dữ liệu từ model khác. Đừng nhập khóa, tên khách hàng hoặc nội dung nhạy cảm. AUTO chuyển sang offline nếu từ chối gửi.
+4. Thử Xóa chat, Quét lại, đổi ngôn ngữ hoặc chạy kiểm tra bổ sung. Mỗi thao tác này xóa hội thoại và nhận định cũ. Chat giữ tối đa 10 lượt trong RAM. Chỉ phần Phân tích AI tổng quan gần nhất được xuất cùng dữ liệu chẩn đoán. Câu hỏi và trả lời chat không nằm trong báo cáo.
+5. Thử từ chối gửi trong ONLINE, ngắt mạng khi dùng OFFLINE và xuất HTML/JSON. Khi chạy offline ứng dụng nạp lại model mỗi lượt nên có thể chậm. Kiểm thử tự động dùng API giả lập.
+
+## Kiểm tra bổ sung từ V1.1
+
+Chọn lần build đúng nhánh trong Actions. Giải nén vào thư mục mới để giữ nguyên các bản trước.
 
 - Chạy được cả bốn mục **Kiểm tra bổ sung** mà không cần API hoặc model. Mở tab Bổ sung để xem kết quả. Quét lại hoặc đổi ngôn ngữ sẽ xóa các kết quả cũ.
 - Ổ đĩa đọc HealthStatus do Windows Storage báo cáo cho các ổ vật lý nhìn thấy, có thể bao gồm USB. Unknown hoặc Unavailable nghĩa là thiếu dữ liệu. Đây không phải phép đo SMART chuyên sâu.
@@ -17,8 +27,8 @@ Bản thử nghiệm trên nhánh feature/v1.1-diagnostics. Chọn lần build �
 
 ## Lấy bộ chạy
 
-- Vào [Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions), chọn lần chạy Windows portable thành công, tải artifact USB-Helpdesk-AI-v1.1-win-x64 khi đã đăng nhập GitHub. Giải nén **toàn bộ** vào thư mục riêng trên USB. Giữ nguyên DLL cạnh Start.exe.
-- Hoặc tải [mã nguồn ZIP](https://github.com/peppa2k3/usb_helpdesk_ai/archive/refs/heads/feature/v1.1-diagnostics.zip), giải nén trên máy build Windows có .NET SDK 10 x64. Mở PowerShell ở thư mục chứa build.ps1, chạy ./build.ps1 và chép toàn bộ nội dung out lên USB. Đổi tên out cũ trước khi build lại. Máy khách không cần SDK.
+- Vào [Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions), chọn lần chạy Windows portable thành công, tải artifact USB-Helpdesk-AI-v1.2.0-win-x64-<sha> khi đã đăng nhập GitHub. Giải nén **toàn bộ** vào thư mục riêng trên USB. Giữ nguyên DLL cạnh Start.exe.
+- Hoặc tải [mã nguồn ZIP](https://github.com/peppa2k3/usb_helpdesk_ai/archive/refs/heads/feature/v1.2-case-chat.zip), giải nén trên máy build Windows có .NET SDK 10 x64. Mở PowerShell ở thư mục chứa build.ps1, chạy ./build.ps1 và chép toàn bộ nội dung out lên USB. Đổi tên out cũ trước khi build lại. Máy khách không cần SDK.
 - Nếu chính sách chặn script, có thể dùng trực tiếp hai lệnh dưới đây từ thư mục dự án và tự tạo thư mục engine, models trong out. Chỉ dùng thư mục đích mới.
 
 ~~~powershell

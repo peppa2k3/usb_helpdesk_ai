@@ -48,6 +48,30 @@ Check(Probe.StorageStatus(null)=="Unknown" && Probe.StorageStatus(1)=="Warning" 
 var extra=new Snapshot(now,24,3000,60,[],groups).Summary(false,
     [new Probe(CheckKind.Devices,now,"nonzero=1","private-device")]);
 Check(extra.Contains("nonzero=1") && !extra.Contains("private-device"),"local details excluded");
+var chat=new CaseChat();
+chat.Add("","initial analysis","mock-provider");
+chat.Add("old question","old response","private-provider");
+chat.Add("last one",new string('a',600),"private-provider");
+chat.Add("last two","private reply","private-provider");
+var single=chat.Input(input,"Máy treo?",false);
+Check(single.Contains("Máy treo?") && !single.Contains("private reply") && !single.Contains("last one"),"isolated question");
+var follow=chat.Input(input,"follow up",true);
+using var parsed=JsonDocument.Parse(follow);
+var previous=parsed.RootElement.GetProperty("Previous");
+Check(previous.GetArrayLength()==2 && previous[0].GetProperty("Reply").GetString()!.Length==451,"bounded history");
+Check(!follow.Contains("old question") && !follow.Contains("private-provider") && follow.Contains("private reply"),"only selected context");
+Check(chat.Assessment=="mock-provider\ninitial analysis","assessment excludes chat");
+Check(parsed.RootElement.GetProperty("Evidence").GetProperty("Hours").GetInt32()==24,"case context");
+foreach(var question in new[]{"   ",new string('x',501)})
+{
+    try { chat.Input(input,question,false); throw new Exception("invalid question accepted"); }
+    catch(ArgumentException) {}
+}
+Check(chat.Input(input,new string('x',500),false).Contains(new string('x',500)),"question limit");
+for(int i=0;i<12;i++) chat.Add("Q"+i,"reply","test");
+Check(chat.Turns.Count()==10 && chat.Turns.First().Question=="Q2","local history eviction");
+chat.Reset();
+Check(!chat.Turns.Any() && chat.Assessment=="" && !chat.Input(input,"new",true).Contains("Q2"),"reset between cases");
 sealed class Fake : HttpMessageHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)

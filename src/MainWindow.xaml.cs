@@ -22,6 +22,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Title += "  /  v" + typeof(MainWindow).Assembly.GetName().Version!.ToString(3);
+        Question.IsUndoEnabled=Answer.IsUndoEnabled=false;
+        Composer.IsEnabled=false;
         if (Environment.GetCommandLineArgs().Contains("--smoke-test"))
             Loaded += SmokeTest;
         else Loaded += ScanClick;
@@ -71,7 +74,12 @@ public partial class MainWindow : Window
         ModeLabel.Text = T("Chế độ AI","AI mode");
         LogTab.Header = T("Sự kiện","Events");
         DataTab.Header = T("Dữ liệu gửi AI","AI input");
-        AiTab.Header = T("Nhận định AI","AI assessment");
+        AiTab.Header = T("Hỏi AI","Chat");
+        Send.Content=T("Hỏi AI","Ask AI");
+        ClearChat.Content=T("Xóa chat","Clear chat");
+        Previous.Content=T("Kèm 2 lượt gần nhất","Include last 2 turns");
+        Privacy.Text=T("Tối đa 500 ký tự. Không nhập thông tin cá nhân hoặc khóa. Báo cáo chỉ giữ phần phân tích tổng quan.",
+            "500 characters max. Omit personal data and keys. Reports include the assessment only.");
         Hint.Text = T("AUTO dùng AI trên USB nếu chưa nhập model, từ chối gửi hoặc API lỗi. LAN cần URL nội bộ HTTPS. Key chỉ dùng trong phiên. Luôn xác minh nhận định AI.",
             "AUTO uses USB AI if the model is blank, sending is declined or the API fails. LAN needs an internal HTTPS URL. Session-only key. Verify all AI advice.");
     }
@@ -81,6 +89,7 @@ public partial class MainWindow : Window
         if (active != null) return;
         using var source = new CancellationTokenSource();
         active = source;
+        Composer.IsEnabled=false;
         CheckBar.IsEnabled = Settings.IsEnabled = Lang.IsEnabled = Hours.IsEnabled = Rescan.IsEnabled = Analyze.IsEnabled = Export.IsEnabled = false;
         Stop.IsEnabled = true;
         try { await job(source.Token); }
@@ -92,7 +101,7 @@ public partial class MainWindow : Window
             Stop.IsEnabled=false;
             CheckBar.IsEnabled = Settings.IsEnabled = Lang.IsEnabled = Hours.IsEnabled = Rescan.IsEnabled = true;
             Analyze.IsEnabled = Export.IsEnabled = result != null;
-            CheckBar.IsEnabled = result != null;
+            Composer.IsEnabled = CheckBar.IsEnabled = result != null;
             if (closing) Close();
         }
     }
@@ -110,7 +119,7 @@ public partial class MainWindow : Window
         Suggested.Text="";
         Details.Text=T("Chọn mục phía trên rồi nhấn Kiểm tra bổ sung.","Choose a check above and click Run check.");
         Tabs.SelectedIndex=0;
-        Logs.Clear(); Preview.Clear(); Answer.Clear(); Stats.Text="";
+        Logs.Clear(); Preview.Clear(); ResetChat(); Stats.Text="";
         Status.Text=T("Đang đọc nhật ký…","Reading logs…");
         var data = await Task.Run(() => Scan.Read(hours,vi,ct),ct);
         ct.ThrowIfCancellationRequested();
@@ -125,52 +134,113 @@ public partial class MainWindow : Window
         Status.Text=T("Chỉ đọc · Chưa gửi dữ liệu","Read only · No data sent");
     });
 
-    async void AnalyzeClick(object sender,RoutedEventArgs e) => await Work(async ct => {
-        int mode = Mode.SelectedIndex;
-        bool vi = Vi;
-        string input = Preview.Text, model = Model.Text.Trim();
-        Suggested.Text="";
+    readonly CaseChat chat = new();
+
+    void ResetChat()
+    {
+        chat.Reset();
+        Question.Clear();
         Answer.Clear();
+        Previous.IsChecked=false;
+        Suggested.Text="";
+    }
+
+    void ClearClick(object sender,RoutedEventArgs e)
+    {
+        ResetChat();
+        Status.Text=T("Đã xóa hội thoại và nhận định AI.","Chat and assessment cleared.");
+    }
+
+    void AnalyzeClick(object sender,RoutedEventArgs e) => Request("");
+    void SendClick(object sender,RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(Question.Text)) {
+            Status.Text=T("Nhập câu hỏi.","Enter a question.");
+            return;
+        }
+        Request(Question.Text.Trim());
+    }
+
+    bool Confirm(Uri endpoint,string model,string input)
+    {
+        var dialog = new Window { Owner=this, Title=T("Xác nhận gửi dữ liệu","Review request"),
+            Width=660, Height=510, WindowStartupLocation=WindowStartupLocation.CenterOwner };
+        var panel = new System.Windows.Controls.DockPanel { Margin=new Thickness(16) };
+        var label = new System.Windows.Controls.TextBlock { TextWrapping=TextWrapping.Wrap,
+            Text=T("Kiểm tra địa chỉ và nội dung. API key sẽ được gửi kèm nếu đã nhập.",
+                "Check destination and payload. The key, if entered, will also be sent.") +
+                "\n" + endpoint.AbsoluteUri + "\n" + model + "\n" };
+        var buttons = new System.Windows.Controls.StackPanel { Orientation=System.Windows.Controls.Orientation.Horizontal,
+            Margin=new Thickness(0,12,0,0) };
+        var cancel = new System.Windows.Controls.Button { Content=T("Không gửi","Don't send"), IsCancel=true, IsDefault=true };
+        var send = new System.Windows.Controls.Button { Content=T("Đồng ý gửi","Send") };
+        send.Click += (_,_) => dialog.DialogResult=true;
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(send);
+        System.Windows.Controls.DockPanel.SetDock(label,System.Windows.Controls.Dock.Top);
+        System.Windows.Controls.DockPanel.SetDock(buttons,System.Windows.Controls.Dock.Bottom);
+        panel.Children.Add(label);
+        panel.Children.Add(buttons);
+        panel.Children.Add(new System.Windows.Controls.TextBox { Text=input, IsReadOnly=true,
+            TextWrapping=TextWrapping.Wrap, VerticalScrollBarVisibility=System.Windows.Controls.ScrollBarVisibility.Auto });
+        dialog.Content=panel;
+        return dialog.ShowDialog()==true;
+    }
+
+    async void Request(string question) => await Work(async ct => {
+        int mode=Mode.SelectedIndex;
+        bool vi=Vi;
+        string model=Model.Text.Trim();
+        string input=question.Length==0 ? Preview.Text : chat.Input(Preview.Text,question,Previous.IsChecked==true);
         Tabs.SelectedItem=AiTab;
-        Status.Text=T("Đang phân tích…","Analyzing…");
-        if (mode != 2 && (mode != 0 || model.Length > 0))
+        string fallback="";
+        if(mode!=2 && (mode!=0 || model.Length>0))
         {
-            if (model.Length == 0) { Status.Text=T("Nhập Model ID.","Enter a model ID."); return; }
+            if(model.Length==0) { Status.Text=T("Nhập Model ID.","Enter a model ID."); return; }
             Uri endpoint;
-            try { endpoint = Ai.Endpoint(Url.Text); }
-            catch (ArgumentException) { Status.Text=T("Kiểm tra Base URL HTTPS.","Check HTTPS base URL."); return; }
-            Tabs.SelectedItem=DataTab;
-            var consent = MessageBox.Show(this,
-                T("Gửi dữ liệu trong tab này cùng Model ID và API key đến địa chỉ dưới đây? Kiểm tra tên miền trước khi đồng ý.",
-                  "Send this tab's data with the model ID and API key to this endpoint? Verify the domain first.") +
-                "\n\n" + endpoint.AbsoluteUri + "\n" + model,"USB Helpdesk AI",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No);
-            if (consent == MessageBoxResult.Yes)
+            try { endpoint=Ai.Endpoint(Url.Text); }
+            catch(ArgumentException) { Status.Text=T("Kiểm tra Base URL HTTPS.","Check HTTPS base URL."); return; }
+            if(Confirm(endpoint,model,input))
             {
-                Tabs.SelectedItem=AiTab;
+                Status.Text=T("Đang chờ AI…","Waiting for AI…");
                 try
                 {
-                    using var client = Ai.Client(false);
-                    Answer.Text = endpoint.Host + " · " + model + "\n" + await Ai.Ask(client,endpoint,Key.Password.Trim(),model,input,ct);
-                    Status.Text=T("Đã nhận kết quả AI.","AI response received.");
-                    Suggest();
+                    using var client=Ai.Client(false);
+                    var reply=await Ai.Ask(client,endpoint,Key.Password.Trim(),model,input,ct);
+                    ct.ThrowIfCancellationRequested();
+                    Record(question,reply,endpoint.Host+" · "+model);
                     return;
                 }
-                catch (Exception ex) when (mode == 0 && !ct.IsCancellationRequested)
-                { Answer.Text = "API · " + Error(ex) + "\n"; }
+                catch(Exception ex) when(mode==0 && !ct.IsCancellationRequested)
+                { fallback="API · "+Error(ex)+" → "; }
             }
-            else if (mode != 0) { Status.Text=T("Không gửi.","Not sent."); return; }
+            else if(mode!=0) { Status.Text=T("Không gửi.","Not sent."); return; }
         }
-        Tabs.SelectedItem=AiTab;
-        Status.Text=T("Đang kiểm tra AI trên USB…","Checking USB AI…");
-        var local = await Task.Run(() => Offline.Run(input,vi,ct),ct);
-        Answer.AppendText(local);
-        Status.Text=T("Đã kết thúc bước offline.","Offline step finished.");
-        Suggest();
+        Status.Text=fallback+T("Đang kiểm tra AI trên USB…","Checking USB AI…");
+        var local=await Task.Run(()=>Offline.Run(input,vi,ct),ct);
+        ct.ThrowIfCancellationRequested();
+        if(local.Provider=="") { Status.Text=fallback+local.Reply; return; }
+        Record(question,local.Reply,local.Provider);
+        Status.Text=fallback+Status.Text;
     });
 
-    void Suggest()
+    void Record(string question,string reply,string provider)
     {
-        var kind = Probe.Suggestion(Answer.Text);
+        chat.Add(question,reply,provider);
+        Answer.Text=string.Join("\n\n",chat.Turns.Select(t=>
+            (t.Question=="" ? T("Phân tích tổng quan","Assessment") : T("Bạn · ","You · ")+t.Question) +
+            "\n"+t.Provider+"\n"+t.Reply));
+        Answer.ScrollToEnd();
+        if(question.Length>0) Question.Clear();
+        Previous.IsChecked=false;
+        Suggested.Text="";
+        Status.Text=T("Đã nhận kết quả từ ","Received reply from ")+provider;
+        Suggest(reply);
+    }
+
+    void Suggest(string reply)
+    {
+        var kind = Probe.Suggestion(reply);
         if (kind == null || checks.ContainsKey(kind.Value)) return;
         CheckList.SelectedIndex=(int)kind.Value;
         Suggested.Text=T("← AI đề xuất · Chưa chạy","← AI suggestion · Not run");
@@ -186,7 +256,7 @@ public partial class MainWindow : Window
             .Select(x=>$"{CheckList.Items[(int)x.Kind]} · {x.CheckedUtc:u}\n{x.Metrics}\n{x.LocalDetails}"));
         Preview.Text=result!.Summary(Vi,checks.Values);
         Suggested.Text="";
-        Answer.Clear();
+        ResetChat();
         Tabs.SelectedItem=CheckTab;
         Status.Text=T("Đã cập nhật dữ liệu. Nhấn Phân tích AI để đánh giá lại.","Evidence updated. Click Analyze with AI to reassess.");
     });
@@ -205,6 +275,10 @@ public partial class MainWindow : Window
             using var doc=JsonDocument.Parse(Preview.Text);
             if(doc.RootElement.GetProperty("Checks").GetArrayLength()!=4 ||
                checks[CheckKind.Network].Metrics=="Unavailable") throw new InvalidOperationException();
+            Record("sample","test reply","mock");
+            if (!Answer.Text.Contains("test reply") || chat.Assessment!="") throw new InvalidOperationException();
+            ResetChat();
+            if (Answer.Text.Length!=0 || chat.Turns.Any()) throw new InvalidOperationException();
             Application.Current.Shutdown(0);
         }
         catch { Application.Current.Shutdown(1); }
@@ -218,9 +292,9 @@ public partial class MainWindow : Window
         try
         {
             string body = dlg.FilterIndex==2
-                ? JsonSerializer.Serialize(new { Scan=result, Checks=checks.Values.Select(x=>new { Check=x.Kind.ToString(),x.CheckedUtc,x.Metrics,x.LocalDetails }), AI=Answer.Text },new JsonSerializerOptions { WriteIndented=true })
+                ? JsonSerializer.Serialize(new { Scan=result, Checks=checks.Values.Select(x=>new { Check=x.Kind.ToString(),x.CheckedUtc,x.Metrics,x.LocalDetails }), AI=chat.Assessment },new JsonSerializerOptions { WriteIndented=true })
                 : "<!doctype html><meta charset=utf-8><title>USB Helpdesk AI</title><style>body{max-width:900px;margin:3em auto;font:16px Segoe UI;color:#112a43}pre{white-space:pre-wrap;font:inherit}</style><h1>USB Helpdesk AI</h1><pre>" +
-                  WebUtility.HtmlEncode($"{result!.TimeUtc:u}\n{Stats.Text}\n\n{Logs.Text}\n\n{(checks.Count==0 ? "" : Details.Text)}\n\nAI\n{Answer.Text}") + "</pre>";
+                  WebUtility.HtmlEncode($"{result!.TimeUtc:u}\n{Stats.Text}\n\n{Logs.Text}\n\n{(checks.Count==0 ? "" : Details.Text)}\n\nAI\n{chat.Assessment}") + "</pre>";
             File.WriteAllText(dlg.FileName,body);
             Status.Text=T("Đã lưu báo cáo.","Report saved.");
         }

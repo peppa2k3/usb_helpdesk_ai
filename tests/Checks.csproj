@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="../src/Findings.cs" />
     <Compile Include="../src/Probe.cs" />
+    <Compile Include="../src/CaseChat.cs" />
     <Compile Include="../src/Ai.cs" />
   </ItemGroup>
 </Project>

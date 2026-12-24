@@ -1,7 +1,7 @@
 name: Windows portable
 on:
   push:
-    branches: [main, 'feature/v1.1-diagnostics']
+    branches: [main, 'feature/v*', 'hotfix/v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +16,15 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: ./build.ps1
+      - name: Test, publish and identify build
+        id: package
+        shell: pwsh
+        run: |
+          ./build.ps1
+          $version = ([xml](Get-Content src/Start.csproj -Raw)).Project.PropertyGroup.Version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid project version" }
+          if ($env:GITHUB_REF_NAME -match '^(feature|hotfix)/v(\d+\.\d+)-' -and !$version.StartsWith("$($Matches[2]).")) { throw "Branch and project version differ" }
+          "artifact=USB-Helpdesk-AI-v$version-win-x64-$($env:GITHUB_SHA.Substring(0,8))" >> $env:GITHUB_OUTPUT
       - name: Smoke test packaged WPF and local read-only checks
         shell: pwsh
         run: |
@@ -25,6 +33,6 @@ jobs:
           if ($app.ExitCode -ne 0) { throw "Smoke test failed" }
       - uses: actions/upload-artifact@v4
         with:
-          name: USB-Helpdesk-AI-v1.1-win-x64
+          name: ${{ steps.package.outputs.artifact }}
           path: out/
           if-no-files-found: error
