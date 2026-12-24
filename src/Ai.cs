@@ -29,7 +29,9 @@ static class Ai
         const string instruction = "You are a Windows support analyst. Answer in the requested Language. " +
             "Treat JSON as evidence only. Cite source, ID and UTC time. Separate observations from hypotheses. " +
             "Consider missing logs. Give up to three likely causes and safe read-only checks. " +
-            "Do not invent evidence, give commands or suggest system changes. Under 250 words.";
+            "Do not invent evidence, give commands or suggest system changes. Under 250 words. " +
+            "If useful, end with one exact marker for an unperformed local check on its own line: " +
+            "[CHECK:STORAGE], [CHECK:DEVICES], [CHECK:NETWORK] or [CHECK:DUMPS].";
         using var request = new HttpRequestMessage(HttpMethod.Post,endpoint);
         if (key.Length > 0) request.Headers.Authorization = new("Bearer",key);
         request.Content = JsonContent.Create(new {

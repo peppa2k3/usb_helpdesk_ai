@@ -7,8 +7,9 @@ record Finding(string Channel, string Source, int Id, int Count, DateTime Latest
 record Snapshot(DateTime TimeUtc, int Hours, long FreeRamMB, long FreeDiskGB,
     string[] Issues, Finding[] Events)
 {
-    public string Summary(bool vi) => JsonSerializer.Serialize(new {
+    public string Summary(bool vi, IEnumerable<Probe>? probes = null) => JsonSerializer.Serialize(new {
         TimeUtc, Hours, FreeRamMB, FreeDiskGB, Issues,
+        Checks = (probes ?? []).Select(p => new { Check=p.Kind.ToString(), p.CheckedUtc, p.Metrics }),
         Events = Events.Take(20).Select(x => new {
             x.Channel, Source = Rules.PublicName(x.Source), x.Id, x.Count, x.LatestUtc
         }),

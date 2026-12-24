@@ -1,11 +1,24 @@
-# USB Helpdesk AI 1.0
+# USB Helpdesk AI 1.1
 
 Tiện ích WPF cho Windows 10/11 x64. Mở Start.exe để đọc log trên máy được phép hỗ trợ. Không cài dịch vụ, không tự sửa lỗi, không chạy lệnh từ AI.
 
+## Điểm mới và cách kiểm thử V1.1
+
+Bản thử nghiệm trên nhánh feature/v1.1-diagnostics. Chọn lần build đúng nhánh trong Actions. Giải nén vào thư mục mới để giữ nguyên bản 1.0.
+
+- Chạy được cả bốn mục **Kiểm tra bổ sung** mà không cần API hoặc model. Mở tab Bổ sung để xem kết quả. Quét lại hoặc đổi ngôn ngữ sẽ xóa các kết quả cũ.
+- Ổ đĩa đọc HealthStatus do Windows Storage báo cáo cho các ổ vật lý nhìn thấy, có thể bao gồm USB. Unknown hoặc Unavailable nghĩa là thiếu dữ liệu. Đây không phải phép đo SMART chuyên sâu.
+- Thiết bị liệt kê mã ConfigManagerErrorCode khác 0. Kiểm tra lại bằng Device Manager. Thiết bị bị tắt chủ động cũng có thể xuất hiện.
+- Mạng đếm adapter đang hoạt động, cấu hình DNS và gateway, có thể gồm adapter ảo. Không gửi gói tin kiểm tra Internet.
+- Màn hình xanh đếm tệp trong Windows/Minidump và MEMORY.DMP ở vị trí mặc định, hiển thị tối đa 10 tệp mới nhất. Không mở nội dung dump. Không có tệp vẫn có thể từng xảy ra BSOD.
+- Sau khi phân tích, nếu AI trả về mã đề xuất hợp lệ ở dòng cuối thì ứng dụng chọn sẵn một mục. Chỉ khi bạn nhấn nút kiểm tra thì module mới chạy. Kết quả mới xóa nhận định cũ. Xem tab Dữ liệu gửi AI trước khi phân tích lại. Lần gửi tiếp theo vẫn cần xác nhận.
+- So sánh tab Bổ sung với Dữ liệu gửi AI. Tên thiết bị, adapter và tệp dump chỉ có ở phần chi tiết tại máy và báo cáo đã xuất. Báo cáo cần được giữ kín. Khi gặp Unavailable, kiểm tra quyền và hỗ trợ của Windows. Quá trình hủy có thể phải chờ truy vấn WMI trả về.
+- Khi test, xuất cả HTML và JSON sau khi chạy bốn mục. Kiểm tra lại khi ngắt mạng và khi không có model. Ghi lại bản Windows, tình huống và mã lỗi đã ẩn thông tin cá nhân nếu báo lỗi trên repo công khai.
+
 ## Lấy bộ chạy
 
-- Vào [Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions), chọn lần chạy Windows portable thành công, tải artifact USB-Helpdesk-AI-win-x64 khi đã đăng nhập GitHub. Giải nén **toàn bộ** vào thư mục riêng trên USB. Giữ nguyên DLL cạnh Start.exe.
-- Hoặc tải [mã nguồn ZIP](https://github.com/peppa2k3/usb_helpdesk_ai/archive/refs/heads/main.zip), giải nén trên máy build Windows có .NET SDK 10 x64. Mở PowerShell ở thư mục chứa build.ps1, chạy ./build.ps1 và chép toàn bộ nội dung out lên USB. Đổi tên out cũ trước khi build lại. Máy khách không cần SDK.
+- Vào [Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions), chọn lần chạy Windows portable thành công, tải artifact USB-Helpdesk-AI-v1.1-win-x64 khi đã đăng nhập GitHub. Giải nén **toàn bộ** vào thư mục riêng trên USB. Giữ nguyên DLL cạnh Start.exe.
+- Hoặc tải [mã nguồn ZIP](https://github.com/peppa2k3/usb_helpdesk_ai/archive/refs/heads/feature/v1.1-diagnostics.zip), giải nén trên máy build Windows có .NET SDK 10 x64. Mở PowerShell ở thư mục chứa build.ps1, chạy ./build.ps1 và chép toàn bộ nội dung out lên USB. Đổi tên out cũ trước khi build lại. Máy khách không cần SDK.
 - Nếu chính sách chặn script, có thể dùng trực tiếp hai lệnh dưới đây từ thư mục dự án và tự tạo thư mục engine, models trong out. Chỉ dùng thư mục đích mới.
 
 ~~~powershell

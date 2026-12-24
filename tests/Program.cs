@@ -40,6 +40,14 @@ finally { file.Delete(); }
 
 using var client = new HttpClient(new Fake());
 Check(await Ai.Ask(client,Ai.Endpoint("https://host/v1"),"dummy","test",input,default)=="OK","mock completion");
+Check(Probe.Suggestion("Review\n[CHECK:STORAGE]\r\n")==CheckKind.Storage,"exact AI suggestion");
+Check(Probe.Suggestion("[CHECK:UNKNOWN]")==null &&
+    Probe.Suggestion("[CHECK:DUMPS] args")==null && Probe.Suggestion("[CHECK:NETWORK]\nmore")==null,"reject arbitrary actions");
+Check(Probe.StorageStatus(null)=="Unknown" && Probe.StorageStatus(1)=="Warning" &&
+    Probe.StorageStatus(2)=="Unhealthy" && Probe.StorageStatus(99)=="Unknown","storage states");
+var extra=new Snapshot(now,24,3000,60,[],groups).Summary(false,
+    [new Probe(CheckKind.Devices,now,"nonzero=1","private-device")]);
+Check(extra.Contains("nonzero=1") && !extra.Contains("private-device"),"local details excluded");
 sealed class Fake : HttpMessageHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)

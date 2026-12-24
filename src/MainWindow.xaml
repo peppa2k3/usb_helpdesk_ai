@@ -1,5 +1,5 @@
 <Window x:Class="Helpdesk.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="USB Helpdesk AI   /   1.0"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="USB Helpdesk AI   /   1.1"
  Width="1080" Height="740" MinWidth="850" MinHeight="590" Background="#F1F5F9"
  FontFamily="Segoe UI" FontSize="14" Foreground="#132940" WindowStartupLocation="CenterScreen">
  <Window.Resources>
@@ -32,6 +32,11 @@
     <Button x:Name="Stop" Click="StopClick"/>
     <Button x:Name="Export" Click="SaveClick"/>
    </StackPanel>
+   <StackPanel x:Name="CheckBar" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+    <ComboBox x:Name="CheckList" Width="245" Margin="0,0,10,0"/>
+    <Button x:Name="CheckButton" Click="CheckClick"/>
+    <TextBlock x:Name="Suggested" Foreground="#00786A" VerticalAlignment="Center" FontWeight="SemiBold"/>
+   </StackPanel>
    <Border DockPanel.Dock="Left" Width="265" Padding="16" Margin="0,0,16,0" Background="White" CornerRadius="8">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
      <StackPanel x:Name="Settings">
@@ -63,6 +68,9 @@
     <TabControl Grid.Row="1" x:Name="Tabs" Padding="8">
      <TabItem x:Name="LogTab" Padding="12,7">
       <TextBox x:Name="Logs" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0"/>
+     </TabItem>
+     <TabItem x:Name="CheckTab" Padding="10,7">
+      <TextBox x:Name="Details" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0"/>
      </TabItem>
      <TabItem x:Name="DataTab" Padding="12,7">
       <TextBox x:Name="Preview" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0"/>
