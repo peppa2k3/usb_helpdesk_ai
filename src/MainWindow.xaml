@@ -66,7 +66,12 @@
    <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
     <TextBlock x:Name="Stats" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,12"/>
-    <TabControl Grid.Row="1" x:Name="Tabs" Padding="8">
+    <DockPanel Grid.Row="1">
+    <DockPanel DockPanel.Dock="Top" x:Name="RefBar" Visibility="Collapsed" Background="#E3F5F1" Margin="0,0,0,6">
+     <Button DockPanel.Dock="Right" x:Name="Detach" Click="DetachClick" Margin="0"/>
+     <TextBlock x:Name="ReferenceLabel" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8,0"/>
+    </DockPanel>
+    <TabControl x:Name="Tabs" Padding="8">
      <TabItem x:Name="LogTab" Padding="8,7">
       <TextBox x:Name="Logs" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0"/>
      </TabItem>
@@ -92,6 +97,35 @@
        </ScrollViewer>
       </DockPanel>
      </TabItem>
+     <TabItem x:Name="BookTab" Padding="8,7">
+      <Grid Margin="7">
+       <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+        <RowDefinition Height="2*" MinHeight="64"/><RowDefinition Height="3*" MinHeight="68"/>
+        <RowDefinition Height="Auto"/>
+       </Grid.RowDefinitions>
+       <DockPanel>
+        <TextBlock x:Name="LookupLabel" DockPanel.Dock="Top" Foreground="#456079" Margin="0,0,0,5"/>
+        <Button x:Name="NewCase" DockPanel.Dock="Right" Margin="8,0,0,0" Click="EditCase" Background="#00786A" Foreground="White"/>
+        <TextBox x:Name="Lookup" MaxLength="100" VerticalContentAlignment="Center" TextChanged="FilterChanged"/>
+       </DockPanel>
+       <WrapPanel Grid.Row="1" Margin="0,7">
+        <CheckBox x:Name="OnlyRelated" Click="FilterChanged" Margin="0,0,14,0"/>
+        <CheckBox x:Name="OnlyCases" Click="FilterChanged" Margin="0,0,14,0"/>
+        <TextBlock x:Name="BookCount" Foreground="#456079"/>
+       </WrapPanel>
+       <ListBox x:Name="BookList" Grid.Row="2" DisplayMemberPath="Display" SelectionChanged="ArticleChanged"
+                ScrollViewer.HorizontalScrollBarVisibility="Auto" BorderBrush="#DAE3EA"/>
+       <TextBox x:Name="BookDetail" Grid.Row="3" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                Background="#F4F7FA" BorderThickness="0" IsReadOnly="True" Margin="0,7"/>
+       <WrapPanel Grid.Row="4">
+        <Button x:Name="UseArticle" Click="ChooseReference" Foreground="White" Background="#1E5276"/>
+        <Button x:Name="ModifyCase" Click="EditCase"/>
+        <Button x:Name="RemoveCase" Click="DeleteCase"/>
+        <Button x:Name="ReloadBook" Click="ReloadCases"/>
+       </WrapPanel>
+      </Grid>
+     </TabItem>
      <TabItem x:Name="DataTab" Padding="8,7">
       <TextBox x:Name="Preview" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0"/>
      </TabItem>
@@ -110,6 +144,7 @@
       </DockPanel>
      </TabItem>
     </TabControl>
+    </DockPanel>
    </Grid>
   </DockPanel>
  </DockPanel>

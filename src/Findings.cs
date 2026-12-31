@@ -30,7 +30,7 @@ static class Rules
         _ => "other"
     };
 
-    static string Advice(string source, int id, bool vi) => (PublicName(source), id) switch {
+    internal static string Advice(string source, int id, bool vi) => (PublicName(source), id) switch {
         ("disk", 7 or 51 or 153) or ("storahci" or "stornvme" or "iastora",129)
             => vi ? "Lỗi I/O. Ưu tiên sao lưu, kiểm tra SMART, cáp và driver lưu trữ."
                   : "Storage I/O. Back up first, check SMART, cables and storage drivers.",

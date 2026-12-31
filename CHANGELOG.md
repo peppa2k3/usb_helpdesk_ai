@@ -1,5 +1,11 @@
 # USB Helpdesk AI
 
+## 1.4.0
+
+- Tra cứu 22 hướng dẫn offline, tìm kiếm không dấu và đối chiếu theo kênh, nguồn, mã sự kiện.
+- Lưu, sửa, xóa ca thành công trong SQLite trên USB. Có kiểm tra thay đổi đồng thời và xác nhận xóa.
+- Chỉ đính kèm một mục do người dùng chọn cho lần phân tích hoặc hỏi AI kế tiếp. Bổ sung kiểm thử SQLite trên Windows.
+
 ## 1.3.0
 
 - Quét tuần tự chín mục có tiến độ và hủy. Thêm CPU/RAM, SMART, driver, Windows Update và dịch vụ.

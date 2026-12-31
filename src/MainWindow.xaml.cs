@@ -45,6 +45,7 @@ public partial class MainWindow : Window
         };
         Preset();
         Translate();
+        LoadCases();
     }
 
     void Preset()
@@ -66,6 +67,7 @@ public partial class MainWindow : Window
                 "Tải CPU và RAM", "SMART và độ tin cậy", "Driver · phiên bản và chữ ký", "Windows Update · 30 ngày", "Dịch vụ tự khởi động" }
             : new[] { "Storage · health", "Devices · PnP codes", "Network · DNS and gateway", "Crashes · dump files",
                 "CPU and memory load", "SMART and reliability", "Driver versions and signatures", "Windows Update · 30 days", "Automatic services" };
+        TranslateBook();
         Deep.Content=T("Quét sâu · 9 mục","Deep scan · 9 checks");
         CheckList.SelectedIndex=0;
         CheckButton.Content=T("Kiểm tra bổ sung","Run check");
@@ -92,6 +94,7 @@ public partial class MainWindow : Window
         if (active != null) return;
         using var source = new CancellationTokenSource();
         active = source;
+        BookTab.IsEnabled=Detach.IsEnabled=false;
         Composer.IsEnabled=false;
         CheckBar.IsEnabled = Settings.IsEnabled = Lang.IsEnabled = Hours.IsEnabled = Rescan.IsEnabled = Analyze.IsEnabled = Export.IsEnabled = false;
         Stop.IsEnabled = true;
@@ -101,6 +104,8 @@ public partial class MainWindow : Window
         finally
         {
             active = null;
+            BookTab.IsEnabled=Detach.IsEnabled=true;
+            FilterBook();
             Stop.IsEnabled=false;
             CheckBar.IsEnabled = Settings.IsEnabled = Lang.IsEnabled = Hours.IsEnabled = Rescan.IsEnabled = true;
             Analyze.IsEnabled = Export.IsEnabled = result != null;
@@ -118,6 +123,8 @@ public partial class MainWindow : Window
         bool vi = Vi;
         int hours = new[] {6,24,72,168}[Hours.SelectedIndex];
         result = null;
+        ClearReference();
+        Lookup.Clear(); OnlyRelated.IsChecked=OnlyCases.IsChecked=false;
         checks.Clear();
         Suggested.Text="";
         Rows.ItemsSource=null;
@@ -128,6 +135,7 @@ public partial class MainWindow : Window
         var data = await Task.Run(() => Scan.Read(hours,vi,ct),ct);
         ct.ThrowIfCancellationRequested();
         result = data;
+        BookList.SelectedIndex=-1;
         Stats.Text = $"{data.Hours} h    ·    {data.Events.Sum(x=>x.Count)} {T("sự kiện","events")}    ·    " +
             $"{T("Còn trống","Free")}  RAM {data.FreeRamMB} MiB    /    Disk {data.FreeDiskGB} GiB";
         Logs.Text = string.Join("\n\n",data.Events.Select(x =>
@@ -152,6 +160,7 @@ public partial class MainWindow : Window
     void ClearClick(object sender,RoutedEventArgs e)
     {
         ResetChat();
+        ClearReference();
         Status.Text=T("Đã xóa hội thoại và nhận định AI.","Chat and assessment cleared.");
     }
 
@@ -196,6 +205,7 @@ public partial class MainWindow : Window
         bool vi=Vi;
         string model=Model.Text.Trim();
         string input=question.Length==0 ? Preview.Text : chat.Input(Preview.Text,question,Previous.IsChecked==true);
+        ClearReference();
         Tabs.SelectedItem=AiTab;
         string fallback="";
         if(mode!=2 && (mode!=0 || model.Length>0))
@@ -279,7 +289,7 @@ public partial class MainWindow : Window
             Open=kinds.Length==1 ? x.Kind==kinds[0] : x.State==ResultState.Review
         }).ToList();
         CheckScroll.ScrollToTop();
-        Preview.Text=result!.Summary(Vi,checks.Values);
+        ClearReference();
         ResetChat();
         Tabs.SelectedItem=CheckTab;
         Status.Text=T("Đã cập nhật dữ liệu. Nhấn Phân tích AI để đánh giá lại.","Evidence updated. Click Analyze with AI to reassess.");
@@ -297,6 +307,7 @@ public partial class MainWindow : Window
             var scan = await Task.Run(() => Scan.Read(6,true,default));
             if (scan.FreeRamMB<=0 || scan.Issues.Any(i=>i.Contains(" / "))) throw new InvalidOperationException();
             result=scan;
+            ExerciseBook();
             await RunChecks(Enum.GetValues<CheckKind>(),default);
             if (Rows.Items.Count!=9 || !CheckReport().Contains("CPU")) throw new InvalidOperationException();
             using var doc=JsonDocument.Parse(Preview.Text);

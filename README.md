@@ -1,8 +1,27 @@
-# USB Helpdesk AI 1.3
+# USB Helpdesk AI 1.4
 
 Tiện ích WPF cho Windows 10/11 x64. Mở Start.exe để đọc log trên máy được phép hỗ trợ. Không cài dịch vụ, không tự sửa lỗi, không chạy lệnh từ AI.
 
-## V1.3.0 · Quét sâu
+## V1.4.0 · Tra cứu và lưu ca trên USB
+
+Chọn **Tra cứu** sau khi mở Start.exe. Nếu có số bên cạnh tên tab, đó là số hướng dẫn và ca trùng sự kiện. Không cần Internet, API key hay model để sử dụng kho.
+
+1. Tìm theo Event ID như 41 hoặc 153, mã BSOD như 0x9F, mã Windows như 0x80070005, hoặc cụm từ tiếng Việt không dấu như “tat may”. Có 16 mục sự kiện, 3 mã BSOD và 3 mã Windows bằng tiếng Việt và tiếng Anh. Mã BSOD cần nhập thủ công nếu chưa có trong ghi chú.
+2. Chọn **Khớp log hiện tại** để so kênh, nguồn và Event ID. Chọn thêm **Ca đã lưu** để chỉ xem các ca trước. Khớp sự kiện không chứng minh cùng nguyên nhân. Hai bộ lọc kết hợp theo điều kiện AND.
+3. Sau khi xác minh cách khắc phục, chọn **+ Lưu ca**, nhập triệu chứng, nguyên nhân và cách xử lý thành công. Có thể liên kết một sự kiện của lần quét hiện tại. Ca không liên kết vẫn tìm được bằng từ khóa. Chỉ các ca do người dùng nhập mới sửa hoặc xóa được.
+4. Muốn AI xét một mục, chọn **Kèm lần hỏi AI tới**, xem phần Reference trong Dữ liệu gửi AI rồi chọn Phân tích AI hoặc Hỏi AI. Chỉ tiêu đề và nội dung mục được chọn được thêm vào yêu cầu. Lựa chọn hết hiệu lực sau một lần thử, kể cả khi từ chối gửi, lỗi hoặc hủy. AUTO có thể dùng cùng yêu cầu cho model trên USB. Có thể bỏ đính kèm trước khi hỏi.
+5. Kiểm tra lại nội dung AI trả lời trước khi chia sẻ. Báo cáo không chép cả kho ca, nhưng phần nhận định AI hoặc lượt chat được gửi tiếp có thể nhắc lại thông tin trong tài liệu đã chọn.
+
+### Giữ dữ liệu khi đổi bản
+
+- Lần đầu lưu ca sẽ tạo knowledge/cases.db cạnh Start.exe. Tệp SQLite không được mã hóa. Tránh dữ liệu nhận dạng khách hàng, mật khẩu, khóa API hoặc nội dung log thô. Chỉ dùng USB được phép và lưu giữ theo quy định nội bộ.
+- Khi nâng cấp, đóng mọi cửa sổ ứng dụng, sao lưu thư mục knowledge, giải nén bản mới vào thư mục riêng rồi chép knowledge sang. Không chép đè lên kho khác. Giữ lại cả engine và models nếu đang dùng AI offline. Bản build không chứa kho ca của người dùng.
+- USB chỉ đọc vẫn tra cứu được tài liệu cài sẵn. Nếu kho lỗi hoặc đang bị khóa, giữ bản gốc và dùng Tải lại sau khi kiểm tra quyền đọc. Không tải cases.db lên GitHub. Nếu dùng chung USB giữa nhiều người, bấm Tải lại trước khi sửa ca.
+- Trên Windows, app sử dụng winsqlite3 của hệ điều hành. Test trên Linux dùng libsqlite3.so.0. GitHub Actions kiểm tra cả việc tạo và đọc kho tạm khi chạy Start.exe.
+
+Tài liệu tham khảo cho mã lỗi trên Microsoft Learn gồm [Win32](https://learn.microsoft.com/windows/win32/debug/system-error-codes--0-499-), [0x7B](https://learn.microsoft.com/windows-hardware/drivers/debugger/bug-check-0x7b--inaccessible-boot-device), [0x9F](https://learn.microsoft.com/windows-hardware/drivers/debugger/bug-check-0x9f--driver-power-state-failure) và [0x124](https://learn.microsoft.com/windows-hardware/drivers/debugger/bug-check-0x124---whea-uncorrectable-error).
+
+## Quét sâu từ V1.3
 
 Giải nén vào thư mục mới. Mở Start.exe, chờ đọc log rồi chọn **Quét sâu · 9 mục** hoặc chọn một mục và nhấn **Kiểm tra bổ sung**. Không cần mạng, API key hoặc model để quét. Tab Bổ sung xếp mục cần xem lên đầu. Mở từng mục để đọc số liệu và thời gian UTC. Kết quả “Đã đọc” chỉ xác nhận đã lấy được dữ liệu.
 
@@ -19,7 +38,7 @@ Giải nén vào thư mục mới. Mở Start.exe, chờ đọc log rồi chọn
 1. Chạy với quyền thường. So CPU và RAM với Task Manager, mã thoát với Services và Event Viewer. SMART có thể bị giới hạn bởi driver, máy ảo hoặc quyền đọc.
 2. Hủy trong lúc quét. Kết quả trước đó được giữ nguyên, việc hủy có thể đợi truy vấn WMI kết thúc. Quét lại thành công sẽ xóa lịch sử chat cũ.
 3. Kiểm tra Dữ liệu gửi AI trước khi phân tích. Phần tóm tắt chỉ gồm các chỉ số và trạng thái. Báo cáo HTML/JSON lưu cả tên driver, dịch vụ và thông tin chi tiết tại máy, nên cần bảo quản nội bộ.
-4. Dùng BUILD.txt khi báo lỗi. Nhánh thử nghiệm là feature/v1.3-deep-scan, base là feature/v1.2-case-chat.
+4. Dùng BUILD.txt khi báo lỗi. Nhánh thử nghiệm là feature/v1.4-knowledge-base, base là feature/v1.3-deep-scan.
 
 ## Hỏi đáp từ V1.2
 
@@ -46,8 +65,8 @@ Chọn lần build đúng nhánh trong Actions. Giải nén vào thư mục mớ
 
 ## Lấy bộ chạy
 
-- Vào [Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions), chọn lần chạy Windows portable thành công, tải artifact USB-Helpdesk-AI-v1.3.0-win-x64-… khi đã đăng nhập GitHub. Giải nén **toàn bộ** vào thư mục riêng trên USB. Giữ nguyên DLL cạnh Start.exe.
-- Hoặc tải [mã nguồn ZIP](https://github.com/peppa2k3/usb_helpdesk_ai/archive/refs/heads/feature/v1.3-deep-scan.zip), giải nén trên máy build Windows có .NET SDK 10 x64. Mở PowerShell ở thư mục chứa build.ps1, chạy ./build.ps1 và chép toàn bộ nội dung out lên USB. Đổi tên out cũ trước khi build lại. Máy khách không cần SDK.
+- Vào [Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions), chọn lần chạy Windows portable thành công, tải artifact USB-Helpdesk-AI-v1.4.0-win-x64-… khi đã đăng nhập GitHub. Giải nén **toàn bộ** vào thư mục riêng trên USB. Giữ nguyên DLL cạnh Start.exe.
+- Hoặc tải [mã nguồn ZIP](https://github.com/peppa2k3/usb_helpdesk_ai/archive/refs/heads/feature/v1.4-knowledge-base.zip), giải nén trên máy build Windows có .NET SDK 10 x64. Mở PowerShell ở thư mục chứa build.ps1, chạy ./build.ps1 và chép toàn bộ nội dung out lên USB. Đổi tên out cũ trước khi build lại. Máy khách không cần SDK.
 - Nếu chính sách chặn script, có thể dùng trực tiếp hai lệnh dưới đây từ thư mục dự án và tự tạo thư mục engine, models trong out. Chỉ dùng thư mục đích mới.
 
 ~~~powershell

@@ -6,6 +6,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.0" />
+    <PackageReference Include="SQLitePCLRaw.bundle_winsqlite3" Version="2.1.11" Condition="'$(OS)'=='Windows_NT'" />
+    <PackageReference Include="SQLitePCLRaw.bundle_sqlite3" Version="2.1.11" Condition="'$(OS)'!='Windows_NT'" />
+    <Compile Include="../src/Knowledge.cs" />
+    <Compile Include="../src/CaseStore.cs" />
     <Compile Include="../src/Findings.cs" />
     <Compile Include="../src/Probe.cs" />
     <Compile Include="../src/CaseChat.cs" />

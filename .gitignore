@@ -12,3 +12,8 @@ engine/
 *.user
 .env*
 settings.json
+
+# Local resolved cases and SQLite sidecars
+knowledge/
+*.db
+*.db-*

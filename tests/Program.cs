@@ -1,5 +1,14 @@
 using Helpdesk;
 using System.Text.Json;
+using System.Runtime.InteropServices;
+
+// Linux distributions may install only the versioned SQLite runtime.
+if (OperatingSystem.IsLinux())
+{
+    var provider=System.Reflection.Assembly.Load("SQLitePCLRaw.provider.sqlite3");
+    NativeLibrary.SetDllImportResolver(provider,(name,_,_) =>
+        name=="sqlite3" ? NativeLibrary.Load("libsqlite3.so.0") : IntPtr.Zero);
+}
 
 static void Check(bool valid,string name)
 {
@@ -107,6 +116,47 @@ catch(OperationCanceledException) { Check(attempts==1,"cancel without publishing
 Check(Signals.UpdateSummary([19,20]).Contains("failed #20=1, latest=#19") &&
     Signals.UpdateSummary([]).Contains("latest=N/A"),"update failures and later success remain distinct");
 Check(Signals.UpdateSummary(Enumerable.Repeat(19,200).Append(20)).Contains("failed #20=0"),"update history capped at 200");
+var built=Knowledge.Catalog(true,[]).ToArray();
+Check(built.Length==22 && Knowledge.Catalog(false,[]).Count()==22,"22 bilingual offline guides");
+Check(Knowledge.Search(built,"0x9F",[],false).Single().Title.Contains("POWER_STATE"),"short BSOD code");
+Check(Knowledge.Search(built,"0x80070005",[],false).Single().Title.Contains("DENIED"),"Windows code");
+Check(Knowledge.Search(built,"41",[],false).Single().Title.Contains("Kernel-Power"),"exact event ID");
+Check(Knowledge.Search(built,"tat may",[],false).Any(a=>a.Title.Contains("Kernel-Power")),"Vietnamese accent folding");
+Check(Knowledge.Search(built,"",groups,true).Length==2,"match provider and event");
+Check(Knowledge.Search(built,"",[groups[0] with { Channel="Application" }],true).Length==0,"reject wrong event channel");
+Check(Knowledge.Search(built,"0x8",[],false).Length==0,"short hex codes cannot match HRESULT prefixes");
+var bookRoot=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
+try
+{
+    var dbPath=Path.Combine(bookRoot,"cases.db");
+    var cases=new CaseStore(dbPath);
+    Check(cases.Read().Length==0 && !Directory.Exists(bookRoot),"read-only startup leaves USB untouched");
+    try { cases.Save(new(0,"","cause","fix","","")); throw new Exception("accepted invalid title"); }
+    catch(ArgumentException) { Check(!File.Exists(dbPath),"validation before SQLite creation"); }
+    cases.Save(new(0,"Máy đơ","O'Brien; '); DROP TABLE cases; --","Kiểm tra dây",Knowledge.Key(groups[0]),""));
+    var firstCase=new CaseStore(dbPath).Read().Single();
+    Check(firstCase.Cause.Contains("O'Brien") && firstCase.Id>0,"parameterized SQLite persistence");
+    cases.Save(new(0,"Private case","hidden cause","secret fix","",""));
+    var catalog=Knowledge.Catalog(true,cases.Read()).ToArray();
+    Check(Knowledge.Search(catalog.Where(a=>a.Saved!=null),"may do",groups,true).Single().Saved==firstCase,"accent-insensitive case matching");
+    var matching=Knowledge.Search(catalog,"",groups,false);
+    Check(matching[0].Saved==firstCase,"matching resolved cases ranked first");
+    Check(Knowledge.Attach(input,null)==input,"no default sharing");
+    string attached=Knowledge.Attach(input,matching[0]);
+    Check(attached.Contains("Kiểm tra dây") && !attached.Contains("secret fix") && !attached.Contains(firstCase.Signature),"only selected reference");
+    Check(chat.Input(attached,"test",false).Contains("Reference"),"chat includes chosen reference");
+    cases.Save(firstCase with { Fix="Đã thay cáp" });
+    var changed=cases.Read().Single(c=>c.Id==firstCase.Id);
+    Check(changed.Fix=="Đã thay cáp" && changed.Signature==firstCase.Signature,"case update");
+    try { cases.Delete(firstCase); throw new Exception("deleted newer revision"); }
+    catch(InvalidOperationException) { Check(cases.Read().Length==2,"stale write protection"); }
+    cases.Delete(changed);
+    Check(cases.Read().Single().Signature=="","delete only selected case");
+    File.WriteAllText(dbPath,"not a SQLite database");
+    try { cases.Read(); throw new Exception("corruption ignored"); }
+    catch(Microsoft.Data.Sqlite.SqliteException) { Check(File.ReadAllText(dbPath)=="not a SQLite database","invalid database preserved"); }
+}
+finally { if(Directory.Exists(bookRoot)) Directory.Delete(bookRoot,true); }
 sealed class Fake : HttpMessageHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
