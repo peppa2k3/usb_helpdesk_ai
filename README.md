@@ -1,8 +1,27 @@
-# USB Helpdesk AI 1.2
+# USB Helpdesk AI 1.3
 
 Tiện ích WPF cho Windows 10/11 x64. Mở Start.exe để đọc log trên máy được phép hỗ trợ. Không cài dịch vụ, không tự sửa lỗi, không chạy lệnh từ AI.
 
-## Thử V1.2 trên nhánh feature/v1.2-case-chat
+## V1.3.0 · Quét sâu
+
+Giải nén vào thư mục mới. Mở Start.exe, chờ đọc log rồi chọn **Quét sâu · 9 mục** hoặc chọn một mục và nhấn **Kiểm tra bổ sung**. Không cần mạng, API key hoặc model để quét. Tab Bổ sung xếp mục cần xem lên đầu. Mở từng mục để đọc số liệu và thời gian UTC. Kết quả “Đã đọc” chỉ xác nhận đã lấy được dữ liệu.
+
+| Mục mới | Cách đọc kết quả |
+| --- | --- |
+| CPU và RAM | CPU lấy mẫu khoảng một giây và RAM tại thời điểm quét. Từ 90% thì gợi ý kiểm tra lại lúc máy chậm. Không kiểm tra lỗi vật lý RAM. |
+| SMART và độ tin cậy | Đọc PredictFailure và các bộ đếm Windows hỗ trợ. Mỗi nguồn có số bản ghi riêng, có thể trùng ổ. Cần xem nếu có dự báo lỗi, độ hao mòn từ 100% hoặc lỗi đọc/ghi không sửa được. Dấu ? và N/A biểu thị thiếu số liệu. |
+| Driver | Tên, nhà cung cấp, phiên bản và IsSigned từ WMI. False là dấu hiệu cần xác minh, chưa kết luận nguyên nhân. Không tự tải hoặc thay driver. |
+| Windows Update | Tối đa 200 sự kiện cài đặt ID 19 và 20 từ System trong 30 ngày, độc lập khoảng quét log ban đầu. Có thể có lần thử lại. Không gửi truy vấn ra máy chủ cập nhật. |
+| Dịch vụ | Dịch vụ khởi động tự động chưa chạy. Cần xem nếu Stopped kèm mã thoát khác 0 và 1077. Không khởi động lại dịch vụ. |
+
+**Thử trước khi dùng cho ca thật**
+
+1. Chạy với quyền thường. So CPU và RAM với Task Manager, mã thoát với Services và Event Viewer. SMART có thể bị giới hạn bởi driver, máy ảo hoặc quyền đọc.
+2. Hủy trong lúc quét. Kết quả trước đó được giữ nguyên, việc hủy có thể đợi truy vấn WMI kết thúc. Quét lại thành công sẽ xóa lịch sử chat cũ.
+3. Kiểm tra Dữ liệu gửi AI trước khi phân tích. Phần tóm tắt chỉ gồm các chỉ số và trạng thái. Báo cáo HTML/JSON lưu cả tên driver, dịch vụ và thông tin chi tiết tại máy, nên cần bảo quản nội bộ.
+4. Dùng BUILD.txt khi báo lỗi. Nhánh thử nghiệm là feature/v1.3-deep-scan, base là feature/v1.2-case-chat.
+
+## Hỏi đáp từ V1.2
 
 [Xem thay đổi](CHANGELOG.md) · [Thứ tự review và merge](VERSIONING.md)
 
@@ -16,19 +35,19 @@ Tiện ích WPF cho Windows 10/11 x64. Mở Start.exe để đọc log trên má
 
 Chọn lần build đúng nhánh trong Actions. Giải nén vào thư mục mới để giữ nguyên các bản trước.
 
-- Chạy được cả bốn mục **Kiểm tra bổ sung** mà không cần API hoặc model. Mở tab Bổ sung để xem kết quả. Quét lại hoặc đổi ngôn ngữ sẽ xóa các kết quả cũ.
+- Chạy được cả chín mục **Kiểm tra bổ sung** mà không cần API hoặc model. Mở tab Bổ sung để xem kết quả. Quét lại hoặc đổi ngôn ngữ sẽ xóa các kết quả cũ.
 - Ổ đĩa đọc HealthStatus do Windows Storage báo cáo cho các ổ vật lý nhìn thấy, có thể bao gồm USB. Unknown hoặc Unavailable nghĩa là thiếu dữ liệu. Đây không phải phép đo SMART chuyên sâu.
 - Thiết bị liệt kê mã ConfigManagerErrorCode khác 0. Kiểm tra lại bằng Device Manager. Thiết bị bị tắt chủ động cũng có thể xuất hiện.
 - Mạng đếm adapter đang hoạt động, cấu hình DNS và gateway, có thể gồm adapter ảo. Không gửi gói tin kiểm tra Internet.
 - Màn hình xanh đếm tệp trong Windows/Minidump và MEMORY.DMP ở vị trí mặc định, hiển thị tối đa 10 tệp mới nhất. Không mở nội dung dump. Không có tệp vẫn có thể từng xảy ra BSOD.
 - Sau khi phân tích, nếu AI trả về mã đề xuất hợp lệ ở dòng cuối thì ứng dụng chọn sẵn một mục. Chỉ khi bạn nhấn nút kiểm tra thì module mới chạy. Kết quả mới xóa nhận định cũ. Xem tab Dữ liệu gửi AI trước khi phân tích lại. Lần gửi tiếp theo vẫn cần xác nhận.
 - So sánh tab Bổ sung với Dữ liệu gửi AI. Tên thiết bị, adapter và tệp dump chỉ có ở phần chi tiết tại máy và báo cáo đã xuất. Báo cáo cần được giữ kín. Khi gặp Unavailable, kiểm tra quyền và hỗ trợ của Windows. Quá trình hủy có thể phải chờ truy vấn WMI trả về.
-- Khi test, xuất cả HTML và JSON sau khi chạy bốn mục. Kiểm tra lại khi ngắt mạng và khi không có model. Ghi lại bản Windows, tình huống và mã lỗi đã ẩn thông tin cá nhân nếu báo lỗi trên repo công khai.
+- Khi test, xuất cả HTML và JSON sau khi quét sâu. Kiểm tra lại khi ngắt mạng và khi không có model. Ghi lại bản Windows, tình huống và mã lỗi đã ẩn thông tin cá nhân nếu báo lỗi trên repo công khai.
 
 ## Lấy bộ chạy
 
-- Vào [Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions), chọn lần chạy Windows portable thành công, tải artifact USB-Helpdesk-AI-v1.2.0-win-x64-<sha> khi đã đăng nhập GitHub. Giải nén **toàn bộ** vào thư mục riêng trên USB. Giữ nguyên DLL cạnh Start.exe.
-- Hoặc tải [mã nguồn ZIP](https://github.com/peppa2k3/usb_helpdesk_ai/archive/refs/heads/feature/v1.2-case-chat.zip), giải nén trên máy build Windows có .NET SDK 10 x64. Mở PowerShell ở thư mục chứa build.ps1, chạy ./build.ps1 và chép toàn bộ nội dung out lên USB. Đổi tên out cũ trước khi build lại. Máy khách không cần SDK.
+- Vào [Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions), chọn lần chạy Windows portable thành công, tải artifact USB-Helpdesk-AI-v1.3.0-win-x64-… khi đã đăng nhập GitHub. Giải nén **toàn bộ** vào thư mục riêng trên USB. Giữ nguyên DLL cạnh Start.exe.
+- Hoặc tải [mã nguồn ZIP](https://github.com/peppa2k3/usb_helpdesk_ai/archive/refs/heads/feature/v1.3-deep-scan.zip), giải nén trên máy build Windows có .NET SDK 10 x64. Mở PowerShell ở thư mục chứa build.ps1, chạy ./build.ps1 và chép toàn bộ nội dung out lên USB. Đổi tên out cũ trước khi build lại. Máy khách không cần SDK.
 - Nếu chính sách chặn script, có thể dùng trực tiếp hai lệnh dưới đây từ thư mục dự án và tự tạo thư mục engine, models trong out. Chỉ dùng thư mục đích mới.
 
 ~~~powershell
@@ -64,4 +83,4 @@ Giao thức POST Base URL + /chat/completions, Bearer, messages system/user, ph�
 
 ## Kiểm tra trước khi triển khai
 
-Chạy trên máy Windows thử nghiệm, so sánh số lượng với Event Viewer trong cùng khoảng thời gian và giới hạn. Thử kênh bị từ chối quyền, rút mạng trước khi mở app, hủy khi nạp model, thử API với dữ liệu được phép, kiểm tra báo cáo HTML và JSON. Bộ kiểm thử trong tests dùng dữ liệu giả và HTTP giả lập. Chưa có ký số, phân tích dump, kiểm tra SMART trực tiếp hoặc tự động sửa lỗi.
+Chạy trên máy Windows thử nghiệm, so sánh số lượng với Event Viewer trong cùng khoảng thời gian và giới hạn. Thử kênh bị từ chối quyền, rút mạng trước khi mở app, hủy khi nạp model, thử API với dữ liệu được phép, kiểm tra báo cáo HTML và JSON. Bộ kiểm thử trong tests dùng dữ liệu giả và HTTP giả lập. Chưa có ký số, phân tích dump, giải mã toàn bộ thuộc tính SMART thô hoặc tự động sửa lỗi.

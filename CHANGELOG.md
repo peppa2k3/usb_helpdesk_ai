@@ -1,5 +1,11 @@
 # USB Helpdesk AI
 
+## 1.3.0
+
+- Quét tuần tự chín mục có tiến độ và hủy. Thêm CPU/RAM, SMART, driver, Windows Update và dịch vụ.
+- Xếp mục cần xem trước, phân biệt dữ liệu không có, đồng bộ trạng thái vào báo cáo và tóm tắt AI.
+- Mở rộng kiểm thử khởi động Windows và kiểm thử xử lý số liệu, hủy, giới hạn dữ liệu gửi AI.
+
 ## 1.2.0
 
 - Hỏi đáp bằng tiếng Việt hoặc tiếng Anh dựa trên dữ liệu của lần quét hiện tại. Có thể kèm hai lượt gần nhất.

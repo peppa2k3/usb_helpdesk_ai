@@ -9,7 +9,7 @@ record Snapshot(DateTime TimeUtc, int Hours, long FreeRamMB, long FreeDiskGB,
 {
     public string Summary(bool vi, IEnumerable<Probe>? probes = null) => JsonSerializer.Serialize(new {
         TimeUtc, Hours, FreeRamMB, FreeDiskGB, Issues,
-        Checks = (probes ?? []).Select(p => new { Check=p.Kind.ToString(), p.CheckedUtc, p.Metrics }),
+        Checks = (probes ?? []).Select(p => new { Check=p.Kind.ToString(), p.CheckedUtc, State=p.State.ToString(), p.Metrics }),
         Events = Events.Take(20).Select(x => new {
             x.Channel, Source = Rules.PublicName(x.Source), x.Id, x.Count, x.LatestUtc
         }),

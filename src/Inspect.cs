@@ -4,7 +4,7 @@ using System.Net.NetworkInformation;
 
 namespace Helpdesk;
 
-static class Inspect
+static partial class Inspect
 {
     public static Probe Run(CheckKind kind, CancellationToken ct)
     {
@@ -14,6 +14,7 @@ static class Inspect
         {
             var lines = new List<string>();
             string metrics;
+            bool review=false;
             switch (kind)
             {
                 case CheckKind.Storage:
@@ -24,7 +25,9 @@ static class Inspect
                             states.Add(state);
                             lines.Add($"{row["FriendlyName"]} · {state}");
                         });
-                    metrics = states.Count==0 ? "No storage data" :
+                    if (states.All(s=>s=="Unknown")) return Probe.Missing(kind,string.Join("\n",lines));
+                    review = states.Any(s=>s is "Warning" or "Unhealthy");
+                    metrics =
                         string.Join(", ",states.GroupBy(s=>s).Select(g=>$"{g.Key}={g.Count()}"));
                     break;
                 case CheckKind.Devices:
@@ -38,7 +41,9 @@ static class Inspect
                         codes.Add(code);
                         lines.Add($"{row["Name"]} · Code {code}");
                     });
-                    metrics = read==0 ? "No device data" : $"PnP checked={read}, nonzero={codes.Count} " +
+                    if (read==0) return Probe.Missing(kind,"PnP");
+                    review=codes.Count>0;
+                    metrics = $"PnP checked={read}, nonzero={codes.Count} " +
                         string.Join(", ",codes.GroupBy(x=>x).Select(g=>$"Code {g.Key} ×{g.Count()}"));
                     break;
                 case CheckKind.Network:
@@ -54,6 +59,7 @@ static class Inspect
                         if (ip.GatewayAddresses.Count>0) gateway++;
                         lines.Add($"{nic.Name} · DNS ×{ip.DnsAddresses.Count} · Gateway ×{ip.GatewayAddresses.Count}");
                     }
+                    review=up==0 || dns==0 || gateway==0;
                     metrics=$"Adapters up={up}, with DNS={dns}, with gateway={gateway}";
                     break;
                 case CheckKind.Dumps:
@@ -64,18 +70,24 @@ static class Inspect
                     catch(DirectoryNotFoundException) { dumps=[]; }
                     var full = new DirectoryInfo(windows).GetFiles("MEMORY.DMP");
                     var files = dumps.Concat(full).OrderByDescending(f=>f.LastWriteTimeUtc).ToArray();
+                    review=files.Length>0;
                     metrics=$"Minidumps={dumps.Length}, MEMORY.DMP={full.Length}";
                     if(files.Length>0) metrics += $", latest UTC={files[0].LastWriteTimeUtc:u}";
                     lines.AddRange(files.Take(10).Select(f=>$"{f.LastWriteTimeUtc:u} · {f.Name}"));
                     break;
+                case CheckKind.Performance: return Performance(ct);
+                case CheckKind.Smart: return Smart(ct);
+                case CheckKind.Drivers: return Drivers(ct);
+                case CheckKind.Services: return Services(ct);
+                case CheckKind.Updates: return Updates(ct);
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
             ct.ThrowIfCancellationRequested();
-            return new(kind,now,metrics,string.Join("\n",lines));
+            return new(kind,now,metrics,string.Join("\n",lines),review ? ResultState.Review : ResultState.Collected);
         }
         catch(Exception ex) when (ex is not OperationCanceledException)
         {
-            return new(kind,now,"Unavailable",ex.GetType().Name);
+            return Probe.Missing(kind,ex.GetType().Name);
         }
     }
 

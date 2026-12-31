@@ -7,6 +7,9 @@ Mỗi nhánh tính năng phát triển từ commit cuối đã kiểm tra của 
 | 1.0.0 | main | d6af208 | Bản gốc |
 | 1.1.0 | feature/v1.1-diagnostics | d6af208 | [main → 1.1](https://github.com/peppa2k3/usb_helpdesk_ai/compare/main...feature/v1.1-diagnostics) |
 | 1.2.0 | feature/v1.2-case-chat | 5e96a2c | [1.1 → 1.2](https://github.com/peppa2k3/usb_helpdesk_ai/compare/feature/v1.1-diagnostics...feature/v1.2-case-chat) |
+| 1.3.0 | feature/v1.3-deep-scan | d20009bf | [1.2 → 1.3](https://github.com/peppa2k3/usb_helpdesk_ai/compare/feature/v1.2-case-chat...feature/v1.3-deep-scan) |
+
+Chỉ duyệt 1.3 vào main sau khi đã nhận 1.2. Nếu 1.2 có sửa đổi, đồng bộ sang 1.3 và kiểm thử lại.
 
 ## Duyệt từng bản
 

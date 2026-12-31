@@ -62,8 +62,11 @@ public partial class MainWindow : Window
     void Translate()
     {
         CheckList.ItemsSource = Vi
-            ? new[] { "Ổ đĩa · trạng thái", "Thiết bị · mã lỗi PnP", "Mạng · DNS và gateway", "Màn hình xanh · tệp dump" }
-            : new[] { "Storage · health", "Devices · PnP codes", "Network · DNS and gateway", "Crashes · dump files" };
+            ? new[] { "Ổ đĩa · trạng thái", "Thiết bị · mã lỗi PnP", "Mạng · DNS và gateway", "Màn hình xanh · tệp dump",
+                "Tải CPU và RAM", "SMART và độ tin cậy", "Driver · phiên bản và chữ ký", "Windows Update · 30 ngày", "Dịch vụ tự khởi động" }
+            : new[] { "Storage · health", "Devices · PnP codes", "Network · DNS and gateway", "Crashes · dump files",
+                "CPU and memory load", "SMART and reliability", "Driver versions and signatures", "Windows Update · 30 days", "Automatic services" };
+        Deep.Content=T("Quét sâu · 9 mục","Deep scan · 9 checks");
         CheckList.SelectedIndex=0;
         CheckButton.Content=T("Kiểm tra bổ sung","Run check");
         CheckTab.Header=T("Bổ sung","Checks");
@@ -117,7 +120,8 @@ public partial class MainWindow : Window
         result = null;
         checks.Clear();
         Suggested.Text="";
-        Details.Text=T("Chọn mục phía trên rồi nhấn Kiểm tra bổ sung.","Choose a check above and click Run check.");
+        Rows.ItemsSource=null;
+        Counts.Text=T("Chọn một mục hoặc nhấn Quét sâu để chạy cả 9 mục.","Select a check or use Deep scan to run all 9.");
         Tabs.SelectedIndex=0;
         Logs.Clear(); Preview.Clear(); ResetChat(); Stats.Text="";
         Status.Text=T("Đang đọc nhật ký…","Reading logs…");
@@ -246,35 +250,59 @@ public partial class MainWindow : Window
         Suggested.Text=T("← AI đề xuất · Chưa chạy","← AI suggestion · Not run");
     }
 
-    async void CheckClick(object sender,RoutedEventArgs e) => await Work(async ct => {
-        var kind = (CheckKind)CheckList.SelectedIndex;
-        Status.Text=T("Đang kiểm tra…","Checking…");
-        var probe = await Task.Run(() => Inspect.Run(kind,ct),ct);
+    async void CheckClick(object sender,RoutedEventArgs e) =>
+        await Work(ct=>RunChecks([(CheckKind)CheckList.SelectedIndex],ct));
+
+    async void DeepClick(object sender,RoutedEventArgs e) =>
+        await Work(ct=>RunChecks(Enum.GetValues<CheckKind>(),ct));
+
+    async Task RunChecks(CheckKind[] kinds,CancellationToken ct)
+    {
+        int index=0;
+        var batch=await Signals.Collect(kinds,Inspect.Run,kind=>{
+            Status.Text=$"{T("Đang kiểm tra","Checking")} {++index}/{kinds.Length} · {CheckList.Items[(int)kind]}";
+        },ct);
         ct.ThrowIfCancellationRequested();
-        checks[kind]=probe;
-        Details.Text=string.Join("\n\n",checks.Values.OrderByDescending(x=>x.CheckedUtc)
-            .Select(x=>$"{CheckList.Items[(int)x.Kind]} · {x.CheckedUtc:u}\n{x.Metrics}\n{x.LocalDetails}"));
+        foreach(var item in batch) checks[item.Kind]=item;
+        var ordered=checks.Values.OrderBy(x=>x.State switch {
+            ResultState.Review=>0,ResultState.Unavailable=>1,_=>2
+        }).ThenByDescending(x=>x.CheckedUtc).ToList();
+        int review=ordered.Count(x=>x.State==ResultState.Review);
+        int missing=ordered.Count(x=>x.State==ResultState.Unavailable);
+        Counts.Text=T($"{ordered.Count} mục   ·   {review} cần xem   ·   {missing} thiếu dữ liệu",
+                      $"{ordered.Count} checks   ·   {review} to review   ·   {missing} unavailable");
+        Rows.ItemsSource=ordered.Select(x=>new {
+            Name=CheckList.Items[(int)x.Kind],
+            State=x.Label(Vi),
+            Color=x.State switch { ResultState.Review=>"#A84212",ResultState.Unavailable=>"#685478",_=>"#006955" },
+            Info=$"{x.CheckedUtc:u}   ·   {x.Metrics}\n{x.Guidance(Vi)}\n{x.LocalDetails}".Trim(),
+            Open=kinds.Length==1 ? x.Kind==kinds[0] : x.State==ResultState.Review
+        }).ToList();
+        CheckScroll.ScrollToTop();
         Preview.Text=result!.Summary(Vi,checks.Values);
-        Suggested.Text="";
         ResetChat();
         Tabs.SelectedItem=CheckTab;
         Status.Text=T("Đã cập nhật dữ liệu. Nhấn Phân tích AI để đánh giá lại.","Evidence updated. Click Analyze with AI to reassess.");
-    });
+    }
+
+    string CheckReport() => string.Join("\n\n",checks.Values.OrderByDescending(x=>x.State==ResultState.Review)
+        .Select(x=>$"{CheckList.Items[(int)x.Kind]} · {x.Label(Vi)} · {x.CheckedUtc:u}\n{x.Metrics}\n{x.Guidance(Vi)}\n{x.LocalDetails}"));
 
     // CI exercises the packaged WPF app without exporting host information.
     async void SmokeTest(object sender,RoutedEventArgs e)
     {
         try
         {
-            if (CheckList.Items.Count!=4 || Mode.SelectedIndex!=0) throw new InvalidOperationException();
+            if (CheckList.Items.Count!=9 || Mode.SelectedIndex!=0) throw new InvalidOperationException();
             var scan = await Task.Run(() => Scan.Read(6,true,default));
             if (scan.FreeRamMB<=0 || scan.Issues.Any(i=>i.Contains(" / "))) throw new InvalidOperationException();
-            foreach (var kind in Enum.GetValues<CheckKind>())
-                checks[kind]=await Task.Run(() => Inspect.Run(kind,default));
-            Preview.Text=scan.Summary(true,checks.Values);
+            result=scan;
+            await RunChecks(Enum.GetValues<CheckKind>(),default);
+            if (Rows.Items.Count!=9 || !CheckReport().Contains("CPU")) throw new InvalidOperationException();
             using var doc=JsonDocument.Parse(Preview.Text);
-            if(doc.RootElement.GetProperty("Checks").GetArrayLength()!=4 ||
-               checks[CheckKind.Network].Metrics=="Unavailable") throw new InvalidOperationException();
+            if(doc.RootElement.GetProperty("Checks").GetArrayLength()!=9 ||
+               new[]{ CheckKind.Network,CheckKind.Performance,CheckKind.Updates,CheckKind.Services,CheckKind.Drivers }
+                   .Any(k=>checks[k].State==ResultState.Unavailable)) throw new InvalidOperationException();
             Record("sample","test reply","mock");
             if (!Answer.Text.Contains("test reply") || chat.Assessment!="") throw new InvalidOperationException();
             ResetChat();
@@ -292,9 +320,9 @@ public partial class MainWindow : Window
         try
         {
             string body = dlg.FilterIndex==2
-                ? JsonSerializer.Serialize(new { Scan=result, Checks=checks.Values.Select(x=>new { Check=x.Kind.ToString(),x.CheckedUtc,x.Metrics,x.LocalDetails }), AI=chat.Assessment },new JsonSerializerOptions { WriteIndented=true })
+                ? JsonSerializer.Serialize(new { Scan=result, Checks=checks.Values.Select(x=>new { Check=x.Kind.ToString(),State=x.State.ToString(),Guidance=x.Guidance(Vi),x.CheckedUtc,x.Metrics,x.LocalDetails }), AI=chat.Assessment },new JsonSerializerOptions { WriteIndented=true })
                 : "<!doctype html><meta charset=utf-8><title>USB Helpdesk AI</title><style>body{max-width:900px;margin:3em auto;font:16px Segoe UI;color:#112a43}pre{white-space:pre-wrap;font:inherit}</style><h1>USB Helpdesk AI</h1><pre>" +
-                  WebUtility.HtmlEncode($"{result!.TimeUtc:u}\n{Stats.Text}\n\n{Logs.Text}\n\n{(checks.Count==0 ? "" : Details.Text)}\n\nAI\n{chat.Assessment}") + "</pre>";
+                  WebUtility.HtmlEncode($"{result!.TimeUtc:u}\n{Stats.Text}\n\n{Logs.Text}\n\n{CheckReport()}\n\nAI\n{chat.Assessment}") + "</pre>";
             File.WriteAllText(dlg.FileName,body);
             Status.Text=T("Đã lưu báo cáo.","Report saved.");
         }

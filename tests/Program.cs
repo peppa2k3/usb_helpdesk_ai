@@ -72,6 +72,41 @@ for(int i=0;i<12;i++) chat.Add("Q"+i,"reply","test");
 Check(chat.Turns.Count()==10 && chat.Turns.First().Question=="Q2","local history eviction");
 chat.Reset();
 Check(!chat.Turns.Any() && chat.Assessment=="" && !chat.Input(input,"new",true).Contains("Q2"),"reset between cases");
+Check(Signals.Cpu(20,60,40)==80 && Signals.Cpu(80,80,0)==0,"CPU subtracts idle time from kernel");
+Check(Signals.Cpu(1,0,1)==null && Signals.Cpu(0,0,0)==null && Signals.Cpu(-1,2,2)==null,"invalid CPU samples are unknown");
+Check(Signals.Pressure(90,10) && Signals.Pressure(null,91) && !Signals.Pressure(89,null),"resource review threshold");
+Check(!Signals.ServiceRisk("Stopped",0) && !Signals.ServiceRisk("Stopped",1077) &&
+      !Signals.ServiceRisk("Stopped",null) && !Signals.ServiceRisk("Running",2) &&
+      Signals.ServiceRisk("Stopped",1067),"stopped services require an actionable exit code");
+Check(Signals.DiskRisk(true,null,null,null) && Signals.DiskRisk(false,100,0,0) &&
+      Signals.DiskRisk(null,null,1,null) && Signals.DiskRisk(null,null,null,1) &&
+      !Signals.DiskRisk(null,null,null,null),"independent disk indicators");
+var kinds=Enum.GetValues<CheckKind>();
+Check(kinds.Length==9 && kinds.All(k=>Probe.Suggestion($"[CHECK:{k.ToString().ToUpperInvariant()}]")==k),"allowlist covers all nine checks");
+Check(Probe.Suggestion("[CHECK:1]")==null && Probe.Suggestion("[CHECK:SMART] --extra")==null,"no numeric or parameterized probes");
+var progress=new List<CheckKind>();
+var all=await Signals.Collect(kinds,(k,_)=>k==CheckKind.Smart ? Probe.Missing(k,"AccessDenied") :
+    new Probe(k,now,"sample=1","sensitive-"+k,ResultState.Review),progress.Add,default);
+Check(progress.SequenceEqual(kinds) && all.Length==9 && all.Last().Kind==CheckKind.Services,"continue after unsupported SMART");
+Check(all[5].State==ResultState.Unavailable && all[5].Metrics=="Unavailable","missing data not treated as healthy");
+var detailSummary=new Snapshot(now,24,100,60,[],[]).Summary(true,all);
+Check(!detailSummary.Contains("sensitive-") && !detailSummary.Contains("AccessDenied") &&
+    detailSummary.Contains("Unavailable") && detailSummary.Contains("Review"),"no driver, service or failure details in AI summary");
+Check(all.All(x=>x.Guidance(true).Length>0 && x.Guidance(false).Length>0),"localized follow-up");
+using var canceled=new CancellationTokenSource();
+int attempts=0;
+try {
+    await Signals.Collect(kinds,(k,_)=>{
+        attempts++;
+        canceled.Cancel();
+        return new Probe(k,now,"test","test");
+    },_=>{},canceled.Token);
+    throw new Exception("partial results published");
+}
+catch(OperationCanceledException) { Check(attempts==1,"cancel without publishing partial batch"); }
+Check(Signals.UpdateSummary([19,20]).Contains("failed #20=1, latest=#19") &&
+    Signals.UpdateSummary([]).Contains("latest=N/A"),"update failures and later success remain distinct");
+Check(Signals.UpdateSummary(Enumerable.Repeat(19,200).Append(20)).Contains("failed #20=0"),"update history capped at 200");
 sealed class Fake : HttpMessageHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)

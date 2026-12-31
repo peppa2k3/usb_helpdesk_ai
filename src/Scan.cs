@@ -16,10 +16,12 @@ static class Scan
     [DllImport("kernel32.dll")]
     static extern bool GlobalMemoryStatusEx(ref Memory memory);
 
-    public static long FreeMB()
+    public static long FreeMB() => MemoryReading().Free;
+    public static (long Total,long Free,int? Load) MemoryReading()
     {
         var m = new Memory { Size = (uint)Marshal.SizeOf<Memory>() };
-        return GlobalMemoryStatusEx(ref m) ? (long)(m.Available >> 20) : -1;
+        if(!GlobalMemoryStatusEx(ref m)) return (-1,-1,null);
+        return ((long)(m.Total >> 20),(long)(m.Available >> 20),(int)m.Load);
     }
 
     public static Snapshot Read(int hours, bool vi, CancellationToken ct)

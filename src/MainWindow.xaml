@@ -33,6 +33,7 @@
     <Button x:Name="Export" Click="SaveClick"/>
    </StackPanel>
    <StackPanel x:Name="CheckBar" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+    <Button x:Name="Deep" Click="DeepClick" Background="#1E5276" Foreground="White"/>
     <ComboBox x:Name="CheckList" Width="245" Margin="0,0,10,0"/>
     <Button x:Name="CheckButton" Click="CheckClick"/>
     <TextBlock x:Name="Suggested" Foreground="#00786A" VerticalAlignment="Center" FontWeight="SemiBold"/>
@@ -70,7 +71,26 @@
       <TextBox x:Name="Logs" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0"/>
      </TabItem>
      <TabItem x:Name="CheckTab" Padding="10,7">
-      <TextBox x:Name="Details" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0"/>
+      <DockPanel>
+       <TextBlock x:Name="Counts" DockPanel.Dock="Top" Margin="6,8,6,14" TextWrapping="Wrap" FontWeight="SemiBold"/>
+       <ScrollViewer x:Name="CheckScroll" VerticalScrollBarVisibility="Auto">
+        <ItemsControl x:Name="Rows">
+         <ItemsControl.ItemTemplate>
+          <DataTemplate>
+           <Expander IsExpanded="{Binding Open,Mode=OneWay}" Background="#F4F7FA" Margin="0,0,4,6" Padding="7" HorizontalContentAlignment="Stretch">
+            <Expander.Header>
+             <WrapPanel>
+              <TextBlock Text="{Binding State}" Foreground="{Binding Color}" Width="110" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding Name}"/>
+             </WrapPanel>
+            </Expander.Header>
+            <TextBox Text="{Binding Info,Mode=OneWay}" IsReadOnly="True" Margin="0,6,0,0" TextWrapping="Wrap" BorderThickness="0"/>
+           </Expander>
+          </DataTemplate>
+         </ItemsControl.ItemTemplate>
+        </ItemsControl>
+       </ScrollViewer>
+      </DockPanel>
      </TabItem>
      <TabItem x:Name="DataTab" Padding="8,7">
       <TextBox x:Name="Preview" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0"/>
