@@ -9,6 +9,9 @@ Mỗi nhánh tính năng phát triển từ commit cuối đã kiểm tra của 
 | 1.2.0 | feature/v1.2-case-chat | 5e96a2c | [1.1 → 1.2](https://github.com/peppa2k3/usb_helpdesk_ai/compare/feature/v1.1-diagnostics...feature/v1.2-case-chat) |
 | 1.3.0 | feature/v1.3-deep-scan | d20009bf | [1.2 → 1.3](https://github.com/peppa2k3/usb_helpdesk_ai/compare/feature/v1.2-case-chat...feature/v1.3-deep-scan) |
 | 1.4.0 | feature/v1.4-knowledge-base | cf4c3414 | [1.3 → 1.4](https://github.com/peppa2k3/usb_helpdesk_ai/compare/feature/v1.3-deep-scan...feature/v1.4-knowledge-base) |
+| 1.4.1 | hotfix/v1.4-stability | 41551a8e | [1.4 → 1.4.1](https://github.com/peppa2k3/usb_helpdesk_ai/compare/feature/v1.4-knowledge-base...hotfix/v1.4-stability) |
+
+Đây là bản sửa cho nhánh thử nghiệm 1.4.0. Duyệt ngay sau 1.4.0.
 
 Duyệt 1.4 sau khi 1.3 đã vào main. Kho ca trên USB được lưu riêng, không đưa vào Git hoặc artifact.
 

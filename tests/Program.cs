@@ -28,7 +28,7 @@ Check(groups.Length==3 && groups[0].Count==2 && groups[0].LatestUtc==now,"dedupl
 Check(groups[0].Advice.Contains("SMART") && !groups[1].Advice.Contains("SMART"),"provider-aware rule");
 Check(groups[2].Advice.Contains("Chưa thể"),"power uncertainty");
 var input = new Snapshot(now,24,3000,60,[],groups).Summary(true);
-Check(!input.Contains("private-workstation") && input.Contains("other"),"source privacy");
+Check(!input.Contains("private-workstation") && input.Contains("Other-01"),"source privacy");
 Check(!input.Contains("SMART"),"no advice leakage");
 Check(Rules.Group([],false).Length==0,"empty log");
 var many = new Snapshot(now,24,3000,60,[],Enumerable.Repeat(groups[0],30).ToArray()).Summary(false);
@@ -157,6 +157,57 @@ try
     catch(Microsoft.Data.Sqlite.SqliteException) { Check(File.ReadAllText(dbPath)=="not a SQLite database","invalid database preserved"); }
 }
 finally { if(Directory.Exists(bookRoot)) Directory.Delete(bookRoot,true); }
+var noisy=Enumerable.Range(1,20).Select(i=>new Hit("Application","app-"+i,1000,now,3,i))
+    .Append(new Hit("System","Disk",153,now.AddHours(-1),2,99998888)).ToArray();
+var example=new Snapshot(now,24,4000,60,[],Rules.Group(noisy,true));
+string evidence=example.Summary(true);
+using(var json=JsonDocument.Parse(evidence))
+{
+    var records=json.RootElement.GetProperty("Events");
+    Check(records[0].GetProperty("Id").GetInt32()==153 && !evidence.Contains("99998888"),"Disk 153 retained ahead of 20 newer groups, local record only");
+    Check(json.RootElement.GetProperty("Omitted").GetProperty("Warnings").GetInt32()==1,"summarize truncated warnings");
+    Check(records[1].GetProperty("Source").GetString()!=records[2].GetProperty("Source").GetString() &&
+        !evidence.Contains("app-") && evidence==example.Summary(true),"stable distinct private aliases");
+}
+var combined=Rules.Group([new("System","disk",7,now,3,18),new("System","Disk",7,now.AddHours(-2),1,16)],true,now.AddHours(-2)).Single();
+Check(combined.Count==2 && combined.Severity=="Critical" && combined.FirstUtc==now.AddHours(-2) &&
+    combined.RecordId==18 && combined.NearUtc==combined.FirstUtc,"merge by provider with first, last, max severity, incident");
+Check(!Rules.Group([new("System","unknown",153,now,3)],false).Single().Priority,"unrelated provider not high risk");
+Check(Ai.Endpoint("https://host/v1/chat/completions/")==Ai.Endpoint("https://host/v1/"),"normalize complete endpoint");
+Check(Ai.AddressIdentity("https://HOST/v1/")==Ai.AddressIdentity("https://host/v1") &&
+    Ai.AddressIdentity("https://host/v1")!=Ai.AddressIdentity("https://host/v2"),"key scoped to normalized address");
+var previousCase=example;
+try { previousCase=await Rescan.Read(()=>example with {Hours=6},new CancellationToken(true)); }
+catch(OperationCanceledException) {}
+Check(ReferenceEquals(previousCase,example),"canceled rescan retains previous snapshot");
+try { previousCase=await Rescan.Read(()=>example with {Issues=["System / Unauthorized","Application / Error"]},default); }
+catch(InvalidOperationException) {}
+Check(ReferenceEquals(previousCase,example),"failed rescan retains previous snapshot");
+var packRoot=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
+try
+{
+    Directory.CreateDirectory(Path.Combine(packRoot,"engine"));
+    Directory.CreateDirectory(Path.Combine(packRoot,"models"));
+    var exe=Path.Combine(packRoot,"engine","llama-server.exe");
+    var gguf=Path.Combine(packRoot,"models","test.gguf");
+    File.WriteAllText(gguf,"GGUF-test");
+    File.WriteAllText(exe,"invalid");
+    string Digest(string path)=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)));
+    var manifest=Path.Combine(packRoot,"offline.json");
+    File.WriteAllText(manifest,JsonSerializer.Serialize(new PackManifest(1,"test","win-x64",new(){
+        ["engine/llama-server.exe"]=Digest(exe),["models/test.gguf"]=Digest(gguf)
+    })));
+    async Task<bool> Rejected(string hash)
+    {
+        try { using var pack=await VerifiedPack.Open(packRoot,hash,default); return false; }
+        catch(Exception ex) when(ex is InvalidDataException or BadImageFormatException) { return true; }
+    }
+    Check(await Rejected(new string('0',64)),"manifest must match independent receipt");
+    Check(await Rejected(Digest(manifest)),"invalid executable rejected before launch");
+    File.AppendAllText(exe,"changed");
+    Check(await Rejected(Digest(manifest)),"changed executable rejected");
+}
+finally { Directory.Delete(packRoot,true); }
 sealed class Fake : HttpMessageHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)

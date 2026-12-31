@@ -1,6 +1,12 @@
-# USB Helpdesk AI 1.4
+# USB Helpdesk AI 1.4.1
 
 Tiện ích WPF cho Windows 10/11 x64. Mở Start.exe để đọc log trên máy được phép hỗ trợ. Không cài dịch vụ, không tự sửa lỗi, không chạy lệnh từ AI.
+
+## V1.4.1 · Ổn định chẩn đoán
+
+Bản sửa từ V1.4.0 giữ ca cũ khi hủy hoặc không đọc được cả hai kênh. Các sự kiện được gom không phân biệt chữ hoa của nguồn. Cấp độ là mức cao nhất của nhóm, Record là bản ghi mới nhất. Nhóm quan trọng được xếp trước khi lấy 20 nhóm gửi AI. Other-01, Other-02 chỉ có ý nghĩa trong lần quét hiện tại.
+
+Không chạy engine nếu chưa xác minh gói. Trên máy chuẩn bị tin cậy, kiểm tra nguồn, checksum, giấy phép engine, DLL và GGUF trước khi tạo manifest. Đặt tệp trực tiếp vào engine và models. Chạy PowerShell từ thư mục chứa Start.exe với lệnh **./Prepare-Offline.ps1 -RuntimeVersion bXXXX** (thay bằng phiên bản thật). Giữ mã SHA-256 trả về ở nơi riêng do IT quản lý. Mỗi phiên, nhập mã này vào ô Offline. Không dùng mã do USB tự cung cấp. Thay tệp phải chuẩn bị lại gói. Manifest xác nhận tính toàn vẹn so với mã IT cấp, không chứng thực nhà phát hành.
 
 ## V1.4.0 · Tra cứu và lưu ca trên USB
 
@@ -38,7 +44,7 @@ Giải nén vào thư mục mới. Mở Start.exe, chờ đọc log rồi chọn
 1. Chạy với quyền thường. So CPU và RAM với Task Manager, mã thoát với Services và Event Viewer. SMART có thể bị giới hạn bởi driver, máy ảo hoặc quyền đọc.
 2. Hủy trong lúc quét. Kết quả trước đó được giữ nguyên, việc hủy có thể đợi truy vấn WMI kết thúc. Quét lại thành công sẽ xóa lịch sử chat cũ.
 3. Kiểm tra Dữ liệu gửi AI trước khi phân tích. Phần tóm tắt chỉ gồm các chỉ số và trạng thái. Báo cáo HTML/JSON lưu cả tên driver, dịch vụ và thông tin chi tiết tại máy, nên cần bảo quản nội bộ.
-4. Dùng BUILD.txt khi báo lỗi. Nhánh thử nghiệm là feature/v1.4-knowledge-base, base là feature/v1.3-deep-scan.
+4. Dùng BUILD.txt khi báo lỗi. Nhánh thử nghiệm hotfix/v1.4-stability kế thừa feature/v1.4-knowledge-base.
 
 ## Hỏi đáp từ V1.2
 
@@ -65,8 +71,8 @@ Chọn lần build đúng nhánh trong Actions. Giải nén vào thư mục mớ
 
 ## Lấy bộ chạy
 
-- Vào [Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions), chọn lần chạy Windows portable thành công, tải artifact USB-Helpdesk-AI-v1.4.0-win-x64-… khi đã đăng nhập GitHub. Giải nén **toàn bộ** vào thư mục riêng trên USB. Giữ nguyên DLL cạnh Start.exe.
-- Hoặc tải [mã nguồn ZIP](https://github.com/peppa2k3/usb_helpdesk_ai/archive/refs/heads/feature/v1.4-knowledge-base.zip), giải nén trên máy build Windows có .NET SDK 10 x64. Mở PowerShell ở thư mục chứa build.ps1, chạy ./build.ps1 và chép toàn bộ nội dung out lên USB. Đổi tên out cũ trước khi build lại. Máy khách không cần SDK.
+- Vào [Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions), chọn lần chạy Windows portable thành công, tải artifact USB-Helpdesk-AI-v1.4.1-win-x64-… khi đã đăng nhập GitHub. Giải nén **toàn bộ** vào thư mục riêng trên USB. Giữ nguyên DLL cạnh Start.exe.
+- Hoặc tải [mã nguồn ZIP](https://github.com/peppa2k3/usb_helpdesk_ai/archive/refs/heads/hotfix/v1.4-stability.zip), giải nén trên máy build Windows có .NET SDK 10 x64. Mở PowerShell ở thư mục chứa build.ps1, chạy ./build.ps1 và chép toàn bộ nội dung out lên USB. Đổi tên out cũ trước khi build lại. Máy khách không cần SDK.
 - Nếu chính sách chặn script, có thể dùng trực tiếp hai lệnh dưới đây từ thư mục dự án và tự tạo thư mục engine, models trong out. Chỉ dùng thư mục đích mới.
 
 ~~~powershell
@@ -91,13 +97,13 @@ dotnet publish src -c Release -r win-x64 --self-contained true -o out -p:DebugTy
 | LAN | Nhập Base URL HTTPS của máy chủ nội bộ đã được duyệt, ví dụ https://ai.example.internal/v1, Model ID và key nếu cần. Cần chứng chỉ được máy tin cậy. Người vận hành kiểm tra URL thuộc LAN. |
 | OFFLINE | Chỉ chạy model trên máy khách. Không cần Internet, tài khoản hay API key của nhà cung cấp. |
 
-Giao thức POST Base URL + /chat/completions, Bearer, messages system/user, phản hồi choices[0].message.content. Một số model chỉ hỗ trợ API khác. Không nhập đường dẫn đầy đủ đến chat/completions. Không tự chuyển sang nhà cung cấp bên ngoài khác. Key và cấu hình không ghi ra đĩa, nhập lại mỗi phiên. Đổi URL sẽ xóa key. Chỉ gửi dữ liệu khi được phép. API có thể tính phí. Khi timeout máy chủ vẫn có thể đã nhận yêu cầu.
+Giao thức POST Base URL + /chat/completions, Bearer, messages system/user, phản hồi choices[0].message.content. Một số model chỉ hỗ trợ API khác. Chấp nhận cả đường dẫn đầy đủ tới chat/completions. Không tự chuyển sang nhà cung cấp bên ngoài khác. Key và cấu hình không ghi ra đĩa, nhập lại mỗi phiên. Đổi URL sẽ xóa key. Chỉ gửi dữ liệu khi được phép. API có thể tính phí. Khi timeout máy chủ vẫn có thể đã nhận yêu cầu.
 
 ## Chuẩn bị AI không Internet một lần trên máy tin cậy
 
 1. Tải gói Windows x64 CPU phù hợp CPU máy khách từ [llama.cpp Releases](https://github.com/ggml-org/llama.cpp/releases). Giải nén llama-server.exe cùng toàn bộ DLL vào out/engine hoặc engine cạnh Start.exe. Kiểm tra nguồn gốc, checksum và yêu cầu runtime của gói.
 2. Tải một model Instruct GGUF một tệp, ví dụ [Qwen2.5-1.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/tree/main). Chép tệp .gguf vào models cạnh Start.exe. Kiểm tra giấy phép trước khi phân phối. Không dùng model chia nhiều phần. Model và runtime không nằm trong bản build.
-3. Chọn OFFLINE trên máy thử đã ngắt mạng. Agent chọn tệp lớn nhất thỏa RAM trống lớn hơn 2304 MiB + 1,15 lần kích thước tệp. Đây là ước lượng. Nếu máy thiếu RAM, ứng dụng vẫn cho đọc log và xuất báo cáo. Máy yếu nên dùng model nhỏ.
+3. Tạo manifest và nhập SHA-256 theo hướng dẫn đầu trang. Chọn OFFLINE trên máy thử đã ngắt mạng. Agent chọn tệp lớn nhất thỏa RAM trống lớn hơn 2304 MiB + 1,15 lần kích thước tệp. Đây là ước lượng. Nếu máy thiếu RAM, ứng dụng vẫn cho đọc log và xuất báo cáo. Máy yếu nên dùng model nhỏ.
 4. llama-server chỉ lắng nghe 127.0.0.1 trên cổng tạm, dùng khóa ngẫu nhiên, CPU tối đa 6 luồng, context 4096. Chờ nạp tối đa 3 phút và trả lời tối đa 5 phút. Sau khi hoàn tất hoặc hủy, ứng dụng dừng tiến trình do nó tạo. Nếu Windows đóng ứng dụng đột ngột, kiểm tra tiến trình còn sót trước khi tháo USB.
 
 ## Kiểm tra trước khi triển khai

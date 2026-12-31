@@ -1,5 +1,11 @@
 # USB Helpdesk AI
 
+## 1.4.1
+
+- Ưu tiên nhóm sự kiện quan trọng, giữ mức độ và khoảng thời gian. Mã hóa tên nguồn riêng thành bí danh trong dữ liệu AI.
+- Giữ nguyên ca nếu quét lại bị hủy hoặc thất bại. Chuẩn hóa URL và tách cấu hình theo nhà cung cấp trong RAM.
+- Chặn khởi chạy offline nếu SHA-256, thành phần hoặc kiến trúc không khớp gói đã được IT xác nhận.
+
 ## 1.4.0
 
 - Tra cứu 22 hướng dẫn offline, tìm kiếm không dấu và đối chiếu theo kênh, nguồn, mã sự kiện.

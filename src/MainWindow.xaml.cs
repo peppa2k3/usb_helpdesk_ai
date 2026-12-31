@@ -36,11 +36,11 @@ public partial class MainWindow : Window
         };
         Lang.SelectionChanged += (_,_) => { Translate(); ScanClick(this,new RoutedEventArgs()); };
         Provider.SelectionChanged += (_,_) => Preset();
-        Url.TextChanged += (_,_) => Key.Clear();
+        Url.TextChanged += (_,_) => RefreshAddress();
         Mode.SelectionChanged += (_,_) => {
             Remote.IsEnabled = Mode.SelectedIndex != 2;
             Provider.IsEnabled = Mode.SelectedIndex != 3;
-            Provider.SelectedIndex = Mode.SelectedIndex == 3 ? 3 : 0;
+            Provider.Visibility=Mode.SelectedIndex==3 ? Visibility.Collapsed : Visibility.Visible;
             Preset();
         };
         Preset();
@@ -48,16 +48,56 @@ public partial class MainWindow : Window
         LoadCases();
     }
 
+    readonly string[] defaults = ["https://api.openai.com/v1","https://generativelanguage.googleapis.com/v1beta/openai/",
+        "https://api.x.ai/v1","",""];
+    readonly Dictionary<int,(string Url,string Model,System.Security.SecureString Secret)> profiles=new();
+    int profile=-1;
+    bool switching;
     void Preset()
     {
+        if(switching) return;
+        int target=Mode.SelectedIndex==3 ? 4 : Provider.SelectedIndex;
+        if(target==profile || target<0) return;
+        switching=true;
+        try
+        {
+            if(profile>=0)
+            {
+                if(profiles.Remove(profile,out var previous)) previous.Secret.Dispose();
+                profiles[profile]=(Url.Text,Model.Text,Key.SecurePassword);
+            }
+            profile=target;
+            Key.Clear();
+            if(profiles.TryGetValue(target,out var saved))
+            {
+                Url.Text=saved.Url;
+                Model.Text=saved.Model;
+                Key.Password=new System.Net.NetworkCredential("",saved.Secret).Password;
+            }
+            else { Url.Text=defaults[target]; Model.Clear(); }
+            RefreshAddress();
+        }
+        finally { switching=false; }
+    }
+
+    string lastAddress="";
+    void RefreshAddress()
+    {
+        var address=Ai.AddressIdentity(Url.Text);
+        if(!switching && lastAddress!=address)
+        {
+            Key.Clear();
+            if(profiles.Remove(profile,out var old)) old.Secret.Dispose();
+        }
+        lastAddress=address;
+    }
+
+    void ForgetClick(object sender,RoutedEventArgs e)
+    {
         Key.Clear();
-        Model.Clear();
-        Url.Text = Provider.SelectedIndex switch {
-            0 => "https://api.openai.com/v1",
-            1 => "https://generativelanguage.googleapis.com/v1beta/openai/",
-            2 => "https://api.x.ai/v1",
-            _ => ""
-        };
+        foreach(var saved in profiles.Values) saved.Secret.Dispose();
+        profiles.Clear();
+        Status.Text=T("Đã xóa khóa và cấu hình phiên đã lưu.","Cleared cached profiles and session keys.");
     }
 
     void Translate()
@@ -67,6 +107,8 @@ public partial class MainWindow : Window
                 "Tải CPU và RAM", "SMART và độ tin cậy", "Driver · phiên bản và chữ ký", "Windows Update · 30 ngày", "Dịch vụ tự khởi động" }
             : new[] { "Storage · health", "Devices · PnP codes", "Network · DNS and gateway", "Crashes · dump files",
                 "CPU and memory load", "SMART and reliability", "Driver versions and signatures", "Windows Update · 30 days", "Automatic services" };
+        Forget.Content=T("Quên khóa phiên","Forget session keys");
+        Back.Content=T("Xem ca trước","Previous scan");
         TranslateBook();
         Deep.Content=T("Quét sâu · 9 mục","Deep scan · 9 checks");
         CheckList.SelectedIndex=0;
@@ -119,9 +161,23 @@ public partial class MainWindow : Window
 
     void StopClick(object sender,RoutedEventArgs e) => active?.Cancel();
 
+    void BackClick(object sender,RoutedEventArgs e) => Tabs.SelectedItem=LogTab;
+
     async void ScanClick(object sender,RoutedEventArgs e) => await Work(async ct => {
         bool vi = Vi;
         int hours = new[] {6,24,72,168}[Hours.SelectedIndex];
+        Status.Text=T("Đang đọc nhật ký…","Reading logs…");
+        Snapshot data;
+        try { data=await Helpdesk.Rescan.Read(()=>Scan.Read(hours,vi,ct),ct); }
+        catch(Exception ex)
+        {
+            Back.Visibility=result==null ? Visibility.Collapsed : Visibility.Visible;
+            Status.Text=(ex is OperationCanceledException ? T("Đã hủy.","Cancelled.") :
+                T("Không thể đọc nhật ký. Kiểm tra quyền. ","Log read failed. Check permissions. ")+Error(ex))+
+                (result!=null ? T(" Đang giữ ca trước."," Previous case retained.") : "");
+            return;
+        }
+        Back.Visibility=Visibility.Collapsed;
         result = null;
         ClearReference();
         Lookup.Clear(); OnlyRelated.IsChecked=OnlyCases.IsChecked=false;
@@ -131,19 +187,17 @@ public partial class MainWindow : Window
         Counts.Text=T("Chọn một mục hoặc nhấn Quét sâu để chạy cả 9 mục.","Select a check or use Deep scan to run all 9.");
         Tabs.SelectedIndex=0;
         Logs.Clear(); Preview.Clear(); ResetChat(); Stats.Text="";
-        Status.Text=T("Đang đọc nhật ký…","Reading logs…");
-        var data = await Task.Run(() => Scan.Read(hours,vi,ct),ct);
-        ct.ThrowIfCancellationRequested();
+
         result = data;
         BookList.SelectedIndex=-1;
         Stats.Text = $"{data.Hours} h    ·    {data.Events.Sum(x=>x.Count)} {T("sự kiện","events")}    ·    " +
             $"{T("Còn trống","Free")}  RAM {data.FreeRamMB} MiB    /    Disk {data.FreeDiskGB} GiB";
-        Logs.Text = string.Join("\n\n",data.Events.Select(x =>
-            $"{x.LatestUtc:u}    {x.Channel}    {x.Source}    #{x.Id}    ×{x.Count}\n{x.Advice}"));
+        Logs.Text = string.Join("\n\n",data.Ranked().Select(x =>
+            $"{x.Severity} · {x.FirstUtc:u} → {x.LatestUtc:u} · Record {x.RecordId}\n{x.Channel}    {x.Source}    #{x.Id}    ×{x.Count}\n{x.Advice}"));
         if (data.Events.Length == 0) Logs.Text=T("Không thu được sự kiện phù hợp. Kiểm tra phạm vi và quyền đọc.","No matching events collected. Check time range and permissions.");
         if(data.Issues.Length>0) Logs.Text = T("Dữ liệu hạn chế","Partial data") + " · " + string.Join(", ",data.Issues) + "\n\n" + Logs.Text;
         Preview.Text=data.Summary(vi);
-        Status.Text=T("Chỉ đọc · Chưa gửi dữ liệu","Read only · No data sent");
+        Status.Text=data.Issues.Length>0 ? string.Join(" · ",data.Issues) : T("Chỉ đọc · Chưa gửi dữ liệu","Read only · No data sent");
     });
 
     readonly CaseChat chat = new();
@@ -231,7 +285,8 @@ public partial class MainWindow : Window
             else if(mode!=0) { Status.Text=T("Không gửi.","Not sent."); return; }
         }
         Status.Text=fallback+T("Đang kiểm tra AI trên USB…","Checking USB AI…");
-        var local=await Task.Run(()=>Offline.Run(input,vi,ct),ct);
+        var fingerprint=Fingerprint.Text.Trim();
+        var local=await Task.Run(()=>Offline.Run(input,vi,fingerprint,ct),ct);
         ct.ThrowIfCancellationRequested();
         if(local.Provider=="") { Status.Text=fallback+local.Reply; return; }
         Record(question,local.Reply,local.Provider);
@@ -306,6 +361,14 @@ public partial class MainWindow : Window
             if (CheckList.Items.Count!=9 || Mode.SelectedIndex!=0) throw new InvalidOperationException();
             var scan = await Task.Run(() => Scan.Read(6,true,default));
             if (scan.FreeRamMB<=0 || scan.Issues.Any(i=>i.Contains(" / "))) throw new InvalidOperationException();
+            Model.Text="sample"; Key.Password="dummy"; Mode.SelectedIndex=2; Mode.SelectedIndex=1;
+            if (Model.Text!="sample" || Key.Password!="dummy") throw new InvalidOperationException();
+            Provider.SelectedIndex=1;
+            if(Key.Password!="") throw new InvalidOperationException();
+            Provider.SelectedIndex=0;
+            if(Key.Password!="dummy" || Model.Text!="sample") throw new InvalidOperationException();
+            Url.Text="https://example.invalid/v1";
+            if(Key.Password!="") throw new InvalidOperationException();
             result=scan;
             ExerciseBook();
             await RunChecks(Enum.GetValues<CheckKind>(),default);

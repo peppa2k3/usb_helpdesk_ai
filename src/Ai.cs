@@ -12,7 +12,17 @@ static class Ai
         if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) ||
             uri.Scheme != "https" || uri.Query != "" || uri.Fragment != "" || uri.UserInfo != "")
             throw new ArgumentException("HTTPS Base URL");
-        return new Uri(uri.AbsoluteUri.TrimEnd('/') + "/chat/completions");
+        const string suffix="/chat/completions";
+        var clean=uri.AbsoluteUri.TrimEnd('/');
+        if(clean.EndsWith(suffix,StringComparison.OrdinalIgnoreCase)) clean=clean[..^suffix.Length];
+        if(clean.Contains(suffix,StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Duplicate endpoint");
+        return new Uri(clean+suffix);
+    }
+
+    public static string AddressIdentity(string value)
+    {
+        try { return Endpoint(value).AbsoluteUri; }
+        catch(ArgumentException) { return "!"+value.Trim(); }
     }
 
     public static FileInfo? Choose(IEnumerable<FileInfo> files, long freeMB) =>

@@ -17,3 +17,4 @@ settings.json
 knowledge/
 *.db
 *.db-*
+offline.json

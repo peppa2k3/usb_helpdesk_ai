@@ -17,3 +17,4 @@ $revision = if ($env:GITHUB_SHA) { $env:GITHUB_SHA } else { "local" }
 @("Version=$version","Commit=$revision","Ref=$env:GITHUB_REF_NAME","Target=win-x64") |
     Set-Content out/BUILD.txt -Encoding utf8
 Copy-Item CHANGELOG.md,VERSIONING.md out
+Copy-Item Prepare-Offline.ps1 out

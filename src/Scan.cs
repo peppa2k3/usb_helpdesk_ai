@@ -42,7 +42,7 @@ static class Scan
                     using var e = reader.ReadEvent();
                     if (e == null) break;
                     if (i == 500) { issues.Add(channel + " (max 500)"); break; }
-                    hits.Add(new(channel,e.ProviderName ?? "?",e.Id,e.TimeCreated?.ToUniversalTime() ?? DateTime.MinValue));
+                    hits.Add(new(channel,e.ProviderName ?? "?",e.Id,e.TimeCreated?.ToUniversalTime() ?? DateTime.MinValue,e.Level ?? 0,e.RecordId));
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

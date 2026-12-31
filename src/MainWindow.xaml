@@ -30,6 +30,7 @@
     <Button x:Name="Rescan" Click="ScanClick"/>
     <Button x:Name="Analyze" Click="AnalyzeClick" Background="#00786A" Foreground="White"/>
     <Button x:Name="Stop" Click="StopClick"/>
+    <Button x:Name="Back" Visibility="Collapsed" Click="BackClick"/>
     <Button x:Name="Export" Click="SaveClick"/>
    </StackPanel>
    <StackPanel x:Name="CheckBar" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
@@ -59,6 +60,9 @@
        <TextBlock Text="API key" Margin="0,14,0,4"/>
        <PasswordBox x:Name="Key" Padding="7,5" MaxLength="1024"/>
       </StackPanel>
+      <TextBlock Text="Offline · SHA-256 (IT)" Margin="0,8,0,4"/>
+      <TextBox x:Name="Fingerprint" MaxLength="64"/>
+      <Button x:Name="Forget" Margin="0,8,0,0" Click="ForgetClick"/>
       <TextBlock x:Name="Hint" TextWrapping="Wrap" Foreground="#456079" Margin="0,18,0,0"/>
      </StackPanel>
     </ScrollViewer>

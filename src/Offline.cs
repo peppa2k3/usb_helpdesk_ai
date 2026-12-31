@@ -9,7 +9,7 @@ namespace Helpdesk;
 
 static class Offline
 {
-    public static async Task<(string Provider,string Reply)> Run(string evidence, bool vi, CancellationToken ct)
+    public static async Task<(string Provider,string Reply)> Run(string evidence, bool vi,string fingerprint, CancellationToken ct)
     {
         string root = AppContext.BaseDirectory;
         string dir = Path.Combine(root,"engine");
@@ -17,7 +17,13 @@ static class Offline
         var models = new DirectoryInfo(Path.Combine(root,"models"));
         if (!File.Exists(exe) || !models.Exists || !models.GetFiles("*.gguf").Any())
             return ("", vi ? "Thiếu engine/llama-server.exe hoặc models/*.gguf." : "Missing engine/llama-server.exe or models/*.gguf.");
-        var model = Ai.Choose(models.GetFiles("*.gguf"),Scan.FreeMB());
+        if(fingerprint.Length!=64) return ("",vi ? "Cần SHA-256 do IT cấp để chạy offline." : "Enter the SHA-256 supplied by IT.");
+        VerifiedPack verified;
+        try { verified=await VerifiedPack.Open(root,fingerprint,ct); }
+        catch(Exception ex) when(ex is not OperationCanceledException)
+        { return ("",vi ? "Không xác minh được gói offline. Đã chặn chạy." : "Offline verification failed. Launch blocked."); }
+        using var lease=verified;
+        var model = Ai.Choose(verified.Models,Scan.FreeMB());
         if (model == null) return ("", vi ? "Không đủ RAM trống cho model." : "Insufficient available RAM for model.");
         ct.ThrowIfCancellationRequested();
         int port;
@@ -29,6 +35,10 @@ static class Offline
         var start = new ProcessStartInfo(exe) {
             WorkingDirectory=dir, CreateNoWindow=true, UseShellExecute=false
         };
+        start.Environment.Clear();
+        start.Environment["SystemRoot"]=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        start.Environment["PATH"]=dir+Path.PathSeparator+Environment.SystemDirectory;
+        start.Environment["TEMP"]=start.Environment["TMP"]=Path.GetTempPath();
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         foreach (string arg in new[] { "-m",model.FullName,"--alias","helpdesk","--host","127.0.0.1",
             "--port",port.ToString(),"--api-key",token,"-c","4096","-np","1","-ngl","0",
