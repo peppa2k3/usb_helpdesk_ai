@@ -58,7 +58,7 @@ static class Knowledge
         foreach(var (title,v,e) in Codes) yield return new(title,vi?v:e,"");
     }
 
-    static string Fold(string s) => new string(s.ToLowerInvariant().Replace('đ','d').Normalize(NormalizationForm.FormD)
+    internal static string Fold(string s) => new string(s.ToLowerInvariant().Replace('đ','d').Normalize(NormalizationForm.FormD)
         .Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark).ToArray())
         .Normalize(NormalizationForm.FormC);
 

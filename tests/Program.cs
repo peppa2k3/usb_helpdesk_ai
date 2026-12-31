@@ -208,6 +208,78 @@ try
     Check(await Rejected(Digest(manifest)),"changed executable rejected");
 }
 finally { Directory.Delete(packRoot,true); }
+var servicePlan=Guided.Plan("Network");
+Check(servicePlan.Contains(CheckKind.Network) && Guided.Names.All(s=>Guided.Plan(s).Distinct().Count()==3),"guided plans for eight symptoms");
+var incident=now.AddHours(-1).ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+Check(Guided.Parse(incident,now,6,out var incidentUtc) && incidentUtc!=null &&
+    !Guided.Parse("invalid",now,24,out _) && !Guided.Parse(incident,now,0,out _),"local incident and scan boundaries");
+var nearHits=Rules.Group([new("Application","application hang",1002,now.AddHours(-1),2),
+    new("System","sensitive-host",42,now,2)],true,incidentUtc);
+var case15=example with {Events=nearHits,Symptom="Freeze",IncidentUtc=incidentUtc};
+Check(case15.Ranked().First().Id==1002 && Guided.Overview(case15,true).Contains("Khớp triệu chứng"),"rank incident and symptom together");
+foreach(bool asJson in new[]{false,true})
+{
+    string clean=Reports.Clean(case15,[new Probe(CheckKind.Devices,now,"PnP=1","private-laptop")],true,asJson);
+    Check(!clean.Contains("sensitive-host") && !clean.Contains("private-laptop") &&
+        clean.Contains("Other-01") && clean.Contains(case15.CaseId),"redacted "+(asJson?"JSON":"HTML"));
+}
+Check(!Reports.Html("<script>alert(1)</script>").Contains("<script>"),"HTML encoding preserved");
+Check(Ai.ModelsUri("https://host/v1/chat/completions/").AbsoluteUri=="https://host/v1/models","model discovery URL");
+using(var http=new HttpClient(new Listing()))
+    Check((await Ai.Models(http,new Uri("https://host/v1/models"),"dummy",default)).SequenceEqual(["a","b"]),"model discovery no case payload");
+var exhausted=await Signals.Collect([CheckKind.Network,CheckKind.Dumps],(kind,ct)=>{
+    if(kind==CheckKind.Network) Thread.Sleep(200);
+    return new(kind,now,"read","local");
+},_=>{},default,60);
+Check(exhausted[0].State==ResultState.Unavailable && exhausted[1].Metrics=="read","timeout isolates a slow probe");
+Check(CaseStore.Workspace("ACME")!=CaseStore.Workspace("OTHER") && CaseStore.Workspace("legacy")==CaseStore.DefaultPath,
+    "separate workspaces and explicit legacy access");
+try {CaseStore.Workspace("../test");throw new Exception("unsafe workspace");}
+catch(ArgumentException) {Check(true,"workspace path validation");}
+var folder15=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(folder15);
+try
+{
+    var library=new CaseStore(Path.Combine(folder15,"cases.db"));
+    for(int i=0;i<35;i++)library.Save(new(0,"Lỗi máy "+i,"cause","fix",i==0?"match":"",""));
+    var keys=new HashSet<string>{"match"};
+    var page=library.Page("",keys,false,0,default);
+    Check(page.Length==31 && page.First().Signature=="match" && library.Page("",keys,false,1,default).Length==5,"30 rows and continuation with ranked matches");
+    Check(library.Page("loi may",keys,true,0,default).Single().Id==1,"accent-free database search");
+    string backup=Path.Combine(folder15,"backup.db");
+    library.Backup(backup);
+    var restored=new CaseStore(Path.Combine(folder15,"restored.db"));
+    restored.RestoreNew(backup,default);
+    Check(restored.Page("",keys,false,1,default).Length==5 &&
+        restored.Page("",keys,true,0,default).Single()==page[0],"restore validates and preserves case IDs");
+    try { restored.RestoreNew(backup,default); throw new Exception("overwritten"); }
+    catch(IOException) {Check(true,"restore does not overwrite active workspace");}
+    Check(!UsbBuilder.AppFile("../Start.dll") && !UsbBuilder.AppFile("knowledge/cases.db") &&
+        !UsbBuilder.AppFile("settings.json") && UsbBuilder.AppFile("vi/App.resources.dll"),"USB packaging excludes user files");
+    var hashes=new Dictionary<string,string>();
+    foreach(string item in new[]{"Start.exe","Start.dll"})
+    {
+        var fileName=Path.Combine(folder15,item);
+        File.WriteAllText(fileName,"sample");
+        hashes[item]=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(fileName)));
+    }
+    File.WriteAllText(Path.Combine(folder15,"package.json"),JsonSerializer.Serialize(hashes));
+    var lite=await UsbBuilder.Create(folder15,folder15,null,default);
+    Check(Directory.GetFiles(lite.Folder).Length==3 && !File.Exists(Path.Combine(lite.Folder,"cases.db")),"Lite build excludes real case database");
+    File.AppendAllText(Path.Combine(folder15,"Start.dll"),"changed");
+    try { await UsbBuilder.Create(folder15,folder15,null,default); throw new Exception("accepted bad DLL"); }
+    catch(InvalidDataException) {Check(!Directory.GetDirectories(folder15,".building-*").Any(),"cancel invalid build and clean stage");}
+}
+finally {Directory.Delete(folder15,true);}
+sealed class Listing : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
+    {
+        if(request.Method!=HttpMethod.Get || request.Content!=null || request.Headers.Authorization?.Parameter!="dummy")
+            throw new Exception("model request must omit case data");
+        return Task.FromResult(new HttpResponseMessage {Content=new StringContent("""{"data":[{"id":"b"},{"id":"a"},{"id":"a"},{"id":null}]}""")});
+    }
+}
 sealed class Fake : HttpMessageHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)

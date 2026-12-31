@@ -18,3 +18,13 @@ $revision = if ($env:GITHUB_SHA) { $env:GITHUB_SHA } else { "local" }
     Set-Content out/BUILD.txt -Encoding utf8
 Copy-Item CHANGELOG.md,VERSIONING.md out
 Copy-Item Prepare-Offline.ps1 out
+# Inventory only the fresh publish, before runtime use can write any customer data.
+$root = (Resolve-Path out).Path
+$inventory = [ordered]@{}
+Get-ChildItem out -Recurse -File | ForEach-Object {
+    $relative = $_.FullName.Substring($root.Length + 1).Replace('\','/')
+    if ($relative -notmatch '^(models|engine)/' -and ($relative -match '\.dll$' -or $relative -in @('Start.exe','createdump.exe','Start.deps.json','Start.runtimeconfig.json','Prepare-Offline.ps1','README.md','VERSIONING.md','CHANGELOG.md','BUILD.txt'))) {
+        $inventory[$relative] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+    }
+}
+[IO.File]::WriteAllText((Join-Path $root 'package.json'), ($inventory | ConvertTo-Json),[Text.UTF8Encoding]::new($false))

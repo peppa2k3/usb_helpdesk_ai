@@ -14,6 +14,15 @@ public partial class MainWindow : Window
 
     readonly Dictionary<CheckKind,Probe> checks = new();
     Snapshot? result;
+    readonly Offline offline=new();
+    readonly System.Windows.Threading.DispatcherTimer idle=new() {Interval=TimeSpan.FromMinutes(2)};
+    void UnloadClick(object? sender,EventArgs e)
+    {
+        idle.Stop();
+        try { offline.Stop(); }
+        catch(Exception ex) { Status.Text=Error(ex); }
+        Unload.Visibility=Visibility.Collapsed;
+    }
     CancellationTokenSource? active;
     bool closing;
     bool Vi => Lang.SelectedIndex == 0;
@@ -22,10 +31,15 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        idle.Tick+=UnloadClick;
+        Closed+=UnloadClick;
+        Retain.Unchecked+=UnloadClick;
         Title += "  /  v" + typeof(MainWindow).Assembly.GetName().Version!.ToString(3);
         Question.IsUndoEnabled=Answer.IsUndoEnabled=false;
         Composer.IsEnabled=false;
-        if (Environment.GetCommandLineArgs().Contains("--smoke-test"))
+        if(Environment.GetCommandLineArgs().Contains("--smoke-copy"))
+            Loaded+=(_,_)=>Application.Current.Shutdown(Mode.SelectedIndex==4 && BookList.Items.Count==22 ? 0 : 1);
+        else if (Environment.GetCommandLineArgs().Contains("--smoke-test"))
             Loaded += SmokeTest;
         else Loaded += ScanClick;
         CheckList.SelectionChanged += (_,_) => Suggested.Text = "";
@@ -38,11 +52,14 @@ public partial class MainWindow : Window
         Provider.SelectionChanged += (_,_) => Preset();
         Url.TextChanged += (_,_) => RefreshAddress();
         Mode.SelectionChanged += (_,_) => {
-            Remote.IsEnabled = Mode.SelectedIndex != 2;
+            UnloadClick(null,EventArgs.Empty);
+            SetMode();
             Provider.IsEnabled = Mode.SelectedIndex != 3;
             Provider.Visibility=Mode.SelectedIndex==3 ? Visibility.Collapsed : Visibility.Visible;
             Preset();
         };
+        Key.PasswordChanged+=(_,_)=>TestResult.Text="";
+        Fingerprint.TextChanged+=(_,_)=>{ UnloadClick(null,EventArgs.Empty); Ready(); };
         Preset();
         Translate();
         LoadCases();
@@ -67,6 +84,8 @@ public partial class MainWindow : Window
                 profiles[profile]=(Url.Text,Model.Text,Key.SecurePassword);
             }
             profile=target;
+            Model.ItemsSource=null;
+            TestResult.Text="";
             Key.Clear();
             if(profiles.TryGetValue(target,out var saved))
             {
@@ -74,7 +93,7 @@ public partial class MainWindow : Window
                 Model.Text=saved.Model;
                 Key.Password=new System.Net.NetworkCredential("",saved.Secret).Password;
             }
-            else { Url.Text=defaults[target]; Model.Clear(); }
+            else { Url.Text=defaults[target]; Model.Text=""; }
             RefreshAddress();
         }
         finally { switching=false; }
@@ -87,6 +106,7 @@ public partial class MainWindow : Window
         if(!switching && lastAddress!=address)
         {
             Key.Clear();
+            Model.ItemsSource=null; TestResult.Text="";
             if(profiles.Remove(profile,out var old)) old.Secret.Dispose();
         }
         lastAddress=address;
@@ -127,8 +147,7 @@ public partial class MainWindow : Window
         Previous.Content=T("Kèm 2 lượt gần nhất","Include last 2 turns");
         Privacy.Text=T("Tối đa 500 ký tự. Không nhập thông tin cá nhân hoặc khóa. Báo cáo chỉ giữ phần phân tích tổng quan.",
             "500 characters max. Omit personal data and keys. Reports include the assessment only.");
-        Hint.Text = T("AUTO dùng AI trên USB nếu chưa nhập model, từ chối gửi hoặc API lỗi. LAN cần URL nội bộ HTTPS. Key chỉ dùng trong phiên. Luôn xác minh nhận định AI.",
-            "AUTO uses USB AI if the model is blank, sending is declined or the API fails. LAN needs an internal HTTPS URL. Session-only key. Verify all AI advice.");
+        TranslateReady();
     }
 
     async Task Work(Func<CancellationToken,Task> job)
@@ -136,22 +155,25 @@ public partial class MainWindow : Window
         if (active != null) return;
         using var source = new CancellationTokenSource();
         active = source;
+        NotesTab.IsEnabled=IncidentBar.IsEnabled=PackButton.IsEnabled=false;
         BookTab.IsEnabled=Detach.IsEnabled=false;
         Composer.IsEnabled=false;
         CheckBar.IsEnabled = Settings.IsEnabled = Lang.IsEnabled = Hours.IsEnabled = Rescan.IsEnabled = Analyze.IsEnabled = Export.IsEnabled = false;
         Stop.IsEnabled = true;
         try { await job(source.Token); }
         catch (OperationCanceledException) when (source.IsCancellationRequested) { Status.Text=T("Đã hủy","Cancelled"); }
-        catch (Exception ex) { Status.Text = T("Lỗi ","Error ") + Error(ex); }
+        catch (Exception ex) { Status.Text = T("Lỗi ","Error ") + Explain(ex); }
         finally
         {
             active = null;
+            NotesTab.IsEnabled=IncidentBar.IsEnabled=PackButton.IsEnabled=true;
             BookTab.IsEnabled=Detach.IsEnabled=true;
             FilterBook();
             Stop.IsEnabled=false;
             CheckBar.IsEnabled = Settings.IsEnabled = Lang.IsEnabled = Hours.IsEnabled = Rescan.IsEnabled = true;
             Analyze.IsEnabled = Export.IsEnabled = result != null;
             Composer.IsEnabled = CheckBar.IsEnabled = result != null;
+            SetMode();
             if (closing) Close();
         }
     }
@@ -166,11 +188,28 @@ public partial class MainWindow : Window
     async void ScanClick(object sender,RoutedEventArgs e) => await Work(async ct => {
         bool vi = Vi;
         int hours = new[] {6,24,72,168}[Hours.SelectedIndex];
+        if(new[]{Confirmed,Working,Fixed,Todo}.Any(x=>x.Text.Length!=0) &&
+            MessageBox.Show(this,T("Ca mới sẽ xóa ghi chú chưa xuất nếu quét thành công. Tiếp tục?",
+                "A successful scan clears the current notes. Continue?"),"USB Helpdesk AI",
+                MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
+        if(!Guided.Parse(Incident.Text,DateTime.UtcNow,hours,out var incident))
+        {
+            Status.Text=T("Dùng yyyy-MM-dd HH:mm trong khoảng quét, hoặc để trống.","Use yyyy-MM-dd HH:mm inside the scan window or leave blank.");
+            return;
+        }
+        var symptom=Guided.Names[Symptom.SelectedIndex];
         Status.Text=T("Đang đọc nhật ký…","Reading logs…");
         Snapshot data;
-        try { data=await Helpdesk.Rescan.Read(()=>Scan.Read(hours,vi,ct),ct); }
+        Probe[] guided=[];
+        try
+        {
+            data=await Helpdesk.Rescan.Read(()=>Scan.Read(hours,vi,ct,incident,symptom),ct);
+            if(sender==FocusScan) guided=await CollectChecks(Guided.Plan(symptom),ct);
+            ct.ThrowIfCancellationRequested();
+        }
         catch(Exception ex)
         {
+            if(result==null) Readiness.Text=T("Không có dữ liệu. Kiểm tra quyền đọc log.","No data. Verify log access.");
             Back.Visibility=result==null ? Visibility.Collapsed : Visibility.Visible;
             Status.Text=(ex is OperationCanceledException ? T("Đã hủy.","Cancelled.") :
                 T("Không thể đọc nhật ký. Kiểm tra quyền. ","Log read failed. Check permissions. ")+Error(ex))+
@@ -178,7 +217,9 @@ public partial class MainWindow : Window
             return;
         }
         Back.Visibility=Visibility.Collapsed;
+        UnloadClick(null,EventArgs.Empty);
         result = null;
+        Confirmed.Clear(); Working.Clear(); Fixed.Clear(); Todo.Clear();
         ClearReference();
         Lookup.Clear(); OnlyRelated.IsChecked=OnlyCases.IsChecked=false;
         checks.Clear();
@@ -197,6 +238,14 @@ public partial class MainWindow : Window
         if (data.Events.Length == 0) Logs.Text=T("Không thu được sự kiện phù hợp. Kiểm tra phạm vi và quyền đọc.","No matching events collected. Check time range and permissions.");
         if(data.Issues.Length>0) Logs.Text = T("Dữ liệu hạn chế","Partial data") + " · " + string.Join(", ",data.Issues) + "\n\n" + Logs.Text;
         Preview.Text=data.Summary(vi);
+        Ready();
+        OverviewOf(data);
+        if(sender==FocusScan)
+        {
+            PublishChecks(guided);
+            Tabs.SelectedItem=OverviewTab;
+            return;
+        }
         Status.Text=data.Issues.Length>0 ? string.Join(" · ",data.Issues) : T("Chỉ đọc · Chưa gửi dữ liệu","Read only · No data sent");
     });
 
@@ -213,6 +262,7 @@ public partial class MainWindow : Window
 
     void ClearClick(object sender,RoutedEventArgs e)
     {
+        UnloadClick(null,EventArgs.Empty);
         ResetChat();
         ClearReference();
         Status.Text=T("Đã xóa hội thoại và nhận định AI.","Chat and assessment cleared.");
@@ -256,8 +306,10 @@ public partial class MainWindow : Window
 
     async void Request(string question) => await Work(async ct => {
         int mode=Mode.SelectedIndex;
+        if(mode==4) return;
         bool vi=Vi;
         string model=Model.Text.Trim();
+        if(model.Length>128 || model.Any(char.IsControl)) throw new ArgumentException();
         string input=question.Length==0 ? Preview.Text : chat.Input(Preview.Text,question,Previous.IsChecked==true);
         ClearReference();
         Tabs.SelectedItem=AiTab;
@@ -280,13 +332,22 @@ public partial class MainWindow : Window
                     return;
                 }
                 catch(Exception ex) when(mode==0 && !ct.IsCancellationRequested)
-                { fallback="API · "+Error(ex)+" → "; }
+                { fallback="API · "+Explain(ex)+" → "; }
             }
             else if(mode!=0) { Status.Text=T("Không gửi.","Not sent."); return; }
         }
         Status.Text=fallback+T("Đang kiểm tra AI trên USB…","Checking USB AI…");
         var fingerprint=Fingerprint.Text.Trim();
-        var local=await Task.Run(()=>Offline.Run(input,vi,fingerprint,ct),ct);
+        bool cache=Retain.IsChecked==true;
+        idle.Stop();
+        (string Provider,string Reply) local;
+        try { local=await Task.Run(()=>offline.Run(input,vi,fingerprint,cache,ct),ct); }
+        finally
+        {
+            if (ct.IsCancellationRequested) UnloadClick(null,EventArgs.Empty);
+            Unload.Visibility=offline.Loaded ? Visibility.Visible : Visibility.Collapsed;
+            if(offline.Loaded) idle.Start();
+        }
         ct.ThrowIfCancellationRequested();
         if(local.Provider=="") { Status.Text=fallback+local.Reply; return; }
         Record(question,local.Reply,local.Provider);
@@ -323,11 +384,21 @@ public partial class MainWindow : Window
 
     async Task RunChecks(CheckKind[] kinds,CancellationToken ct)
     {
+        var batch=await CollectChecks(kinds,ct);
+        ct.ThrowIfCancellationRequested();
+        PublishChecks(batch);
+    }
+
+    Task<Probe[]> CollectChecks(CheckKind[] kinds,CancellationToken ct)
+    {
         int index=0;
-        var batch=await Signals.Collect(kinds,Inspect.Run,kind=>{
+        return Signals.Collect(kinds,Inspect.Run,kind=>{
             Status.Text=$"{T("Đang kiểm tra","Checking")} {++index}/{kinds.Length} · {CheckList.Items[(int)kind]}";
         },ct);
-        ct.ThrowIfCancellationRequested();
+    }
+
+    void PublishChecks(Probe[] batch)
+    {
         foreach(var item in batch) checks[item.Kind]=item;
         var ordered=checks.Values.OrderBy(x=>x.State switch {
             ResultState.Review=>0,ResultState.Unavailable=>1,_=>2
@@ -341,26 +412,59 @@ public partial class MainWindow : Window
             State=x.Label(Vi),
             Color=x.State switch { ResultState.Review=>"#A84212",ResultState.Unavailable=>"#685478",_=>"#006955" },
             Info=$"{x.CheckedUtc:u}   ·   {x.Metrics}\n{x.Guidance(Vi)}\n{x.LocalDetails}".Trim(),
-            Open=kinds.Length==1 ? x.Kind==kinds[0] : x.State==ResultState.Review
+            Open=batch.Length==1 ? x.Kind==batch[0].Kind : x.State==ResultState.Review
         }).ToList();
         CheckScroll.ScrollToTop();
         ClearReference();
+        OverviewOf(result!);
         ResetChat();
         Tabs.SelectedItem=CheckTab;
-        Status.Text=T("Đã cập nhật dữ liệu. Nhấn Phân tích AI để đánh giá lại.","Evidence updated. Click Analyze with AI to reassess.");
+        Status.Text=Mode.SelectedIndex==4 ? T("Hoàn tất. Xem Ưu tiên và Bổ sung.","Done. Review Priority and Checks.") :
+            T("Đã cập nhật dữ liệu. Nhấn Phân tích AI để đánh giá lại.","Evidence updated. Click Analyze with AI to reassess.");
     }
 
     string CheckReport() => string.Join("\n\n",checks.Values.OrderByDescending(x=>x.State==ResultState.Review)
         .Select(x=>$"{CheckList.Items[(int)x.Kind]} · {x.Label(Vi)} · {x.CheckedUtc:u}\n{x.Metrics}\n{x.Guidance(Vi)}\n{x.LocalDetails}"));
 
     // CI exercises the packaged WPF app without exporting host information.
+    async Task ExerciseUsb()
+    {
+        var root=Directory.CreateTempSubdirectory("HelpdeskTests-");
+        try
+        {
+            var lite=await UsbBuilder.Create(AppContext.BaseDirectory,root.FullName,null,default);
+            using var child=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                Path.Combine(lite.Folder,"Start.exe"),"--smoke-copy"){UseShellExecute=false,WorkingDirectory=lite.Folder})
+                ?? throw new InvalidOperationException();
+            if(!child.WaitForExit(30000)) { child.Kill(true); throw new TimeoutException(); }
+            if(child.ExitCode!=0) throw new InvalidOperationException("Lite startup");
+            // A PE fixture checks packaging only. Never launch the offline test fixture.
+            var fixtures=root.CreateSubdirectory("fixtures");
+            var binary=Path.Combine(fixtures.FullName,"llama-server.exe");
+            File.Copy(Path.Combine(AppContext.BaseDirectory,"Start.exe"),binary);
+            var gguf=Path.Combine(fixtures.FullName,"sample.gguf");
+            File.WriteAllText(gguf,"GGUF fixture only");
+            var simulated=await UsbBuilder.Create(AppContext.BaseDirectory,root.FullName,
+                new OfflineSource(binary,gguf,"fixture"),default);
+            File.AppendAllText(Path.Combine(simulated.Folder,"models","sample.gguf"),"change");
+            try
+            {
+                using var test=await VerifiedPack.Open(simulated.Folder,simulated.Receipt!,default);
+                throw new InvalidOperationException("Modified model accepted");
+            }
+            catch(InvalidDataException) { }
+        }
+        finally { root.Delete(true); }
+    }
+
     async void SmokeTest(object sender,RoutedEventArgs e)
     {
         try
         {
-            if (CheckList.Items.Count!=9 || Mode.SelectedIndex!=0) throw new InvalidOperationException();
+            if (CheckList.Items.Count!=9 || Mode.SelectedIndex!=4) throw new InvalidOperationException();
             var scan = await Task.Run(() => Scan.Read(6,true,default));
             if (scan.FreeRamMB<=0 || scan.Issues.Any(i=>i.Contains(" / "))) throw new InvalidOperationException();
+            Mode.SelectedIndex=1;
             Model.Text="sample"; Key.Password="dummy"; Mode.SelectedIndex=2; Mode.SelectedIndex=1;
             if (Model.Text!="sample" || Key.Password!="dummy") throw new InvalidOperationException();
             Provider.SelectedIndex=1;
@@ -381,25 +485,14 @@ public partial class MainWindow : Window
             if (!Answer.Text.Contains("test reply") || chat.Assessment!="") throw new InvalidOperationException();
             ResetChat();
             if (Answer.Text.Length!=0 || chat.Turns.Any()) throw new InvalidOperationException();
+            await ExerciseUsb();
             Application.Current.Shutdown(0);
         }
-        catch { Application.Current.Shutdown(1); }
+        catch(Exception ex)
+        {
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"smoke-error.txt"),ex.GetType().Name+" "+ex.StackTrace);
+            Application.Current.Shutdown(1);
+        }
     }
 
-    void SaveClick(object sender,RoutedEventArgs e)
-    {
-        var dlg = new SaveFileDialog { Filter="HTML|*.html|JSON|*.json", FileName=$"Helpdesk-{DateTime.Now:yyyyMMdd-HHmmss}",
-            InitialDirectory=AppContext.BaseDirectory };
-        if (dlg.ShowDialog(this)!=true) return;
-        try
-        {
-            string body = dlg.FilterIndex==2
-                ? JsonSerializer.Serialize(new { Scan=result, Checks=checks.Values.Select(x=>new { Check=x.Kind.ToString(),State=x.State.ToString(),Guidance=x.Guidance(Vi),x.CheckedUtc,x.Metrics,x.LocalDetails }), AI=chat.Assessment },new JsonSerializerOptions { WriteIndented=true })
-                : "<!doctype html><meta charset=utf-8><title>USB Helpdesk AI</title><style>body{max-width:900px;margin:3em auto;font:16px Segoe UI;color:#112a43}pre{white-space:pre-wrap;font:inherit}</style><h1>USB Helpdesk AI</h1><pre>" +
-                  WebUtility.HtmlEncode($"{result!.TimeUtc:u}\n{Stats.Text}\n\n{Logs.Text}\n\n{CheckReport()}\n\nAI\n{chat.Assessment}") + "</pre>";
-            File.WriteAllText(dlg.FileName,body);
-            Status.Text=T("Đã lưu báo cáo.","Report saved.");
-        }
-        catch (Exception ex) { Status.Text=Error(ex); }
-    }
 }

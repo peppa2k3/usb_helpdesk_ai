@@ -1,5 +1,13 @@
 # USB Helpdesk AI
 
+## 1.5.0
+
+- Chẩn đoán không cần AI mặc định, chọn triệu chứng và giờ máy, hiển thị năm nhóm sự kiện ưu tiên cùng các kiểm tra liên quan.
+- Kiểm tra endpoint, lấy danh sách model, xác minh gói offline và tùy chọn giữ model trong hai phút rỗi.
+- Tạo USB Lite hoặc Offline từ nguồn được IT duyệt, không chép dữ liệu vận hành.
+- Ghi chú theo ca, báo cáo chia sẻ mặc định, kho SQLite theo mã đơn vị, phân trang, sao lưu và khôi phục không ghi đè.
+- Giới hạn chờ từng probe và kiểm thử bổ sung cho gói Windows.
+
 ## 1.4.1
 
 - Ưu tiên nhóm sự kiện quan trọng, giữ mức độ và khoảng thời gian. Mã hóa tên nguồn riêng thành bí danh trong dữ liệu AI.

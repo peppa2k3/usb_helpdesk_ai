@@ -73,14 +73,24 @@ static class Signals
         state=="Stopped" && exit is >0 and not 1077;
 
     public static async Task<Probe[]> Collect(IEnumerable<CheckKind> kinds,
-        Func<CheckKind,CancellationToken,Probe> inspect, Action<CheckKind> progress, CancellationToken ct)
+        Func<CheckKind,CancellationToken,Probe> inspect, Action<CheckKind> progress, CancellationToken ct,int timeoutMs=22000)
     {
         var batch = new List<Probe>();
         foreach(var kind in kinds)
         {
             ct.ThrowIfCancellationRequested();
             progress(kind);
-            var probe = await Task.Run(()=>inspect(kind,ct),ct);
+            using var limit=CancellationTokenSource.CreateLinkedTokenSource(ct);
+            Probe probe;
+            var token=limit.Token;
+            var running=Task.Run(()=>inspect(kind,token),token);
+            try { probe=await running.WaitAsync(TimeSpan.FromMilliseconds(timeoutMs),ct); }
+            catch(TimeoutException) { probe=Probe.Missing(kind,"Timeout"); }
+            finally
+            {
+                limit.Cancel();
+                _=running.ContinueWith(t=>{ _=t.Exception; },TaskContinuationOptions.OnlyOnFaulted);
+            }
             ct.ThrowIfCancellationRequested();
             batch.Add(probe);
         }

@@ -23,6 +23,7 @@ record Snapshot(DateTime TimeUtc, int Hours, long FreeRamMB, long FreeDiskGB,
     public Finding[] Ranked() => Events
         .OrderByDescending(x=>x.Level==1 || x.Priority)
         .ThenByDescending(x=>x.NearUtc!=null)
+        .ThenByDescending(x=>Guided.Related(x,Symptom))
         .ThenByDescending(x=>x.Priority)
         .ThenBy(x=>x.Level==0 ? 4 : x.Level)
         .ThenByDescending(x=>x.LatestUtc).ThenByDescending(x=>x.Count).ToArray();
@@ -70,7 +71,7 @@ static class Rules
     public static string PublicName(string name) => name.ToLowerInvariant() switch {
         "disk" or "storahci" or "stornvme" or "iastora" or "ntfs" or
         "microsoft-windows-kernel-power" or "microsoft-windows-whea-logger" or
-        "application error" or "application hang" or "service control manager" or
+        "microsoft-windows-dns-client" or "application error" or "application hang" or "service control manager" or
         "microsoft-windows-windowsupdateclient" or "microsoft-windows-wer-systemerrorreporting"
             => name.ToLowerInvariant(),
         _ => "other"
@@ -80,6 +81,8 @@ static class Rules
         ("disk", 7 or 51 or 153) or ("storahci" or "stornvme" or "iastora",129)
             => vi ? "Lỗi I/O. Ưu tiên sao lưu, kiểm tra SMART, cáp và driver lưu trữ."
                   : "Storage I/O. Back up first, check SMART, cables and storage drivers.",
+        ("microsoft-windows-dns-client",1014)
+            => vi ? "Đối chiếu adapter và cấu hình DNS tại thời điểm lỗi." : "Check adapter and DNS settings at failure time.",
         ("microsoft-windows-wer-systemerrorreporting",1001)
             => vi ? "Đối chiếu mã bugcheck, thời điểm và dump." : "Check bugcheck code, time and dump.",
         ("microsoft-windows-kernel-power",41)

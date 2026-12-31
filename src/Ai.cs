@@ -33,6 +33,23 @@ static class Ai
         AllowAutoRedirect=false, UseCookies=false, UseProxy=!local
     }) { Timeout = TimeSpan.FromSeconds(local ? 300 : 45), MaxResponseContentBufferSize = 1024*1024 };
 
+    public static Uri ModelsUri(string url) =>
+        new(Endpoint(url).AbsoluteUri[..^"chat/completions".Length]+"models");
+
+    public static async Task<string[]> Models(HttpClient client,Uri url,string key,CancellationToken ct)
+    {
+        using var request=new HttpRequestMessage(HttpMethod.Get,url);
+        if(key.Length!=0) request.Headers.Authorization=new("Bearer",key);
+        using var response=await client.SendAsync(request,ct);
+        response.EnsureSuccessStatusCode();
+        using var data=JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct));
+        if(!data.RootElement.TryGetProperty("data",out var items) || items.ValueKind!=JsonValueKind.Array)
+            throw new InvalidDataException();
+        return items.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.Object && x.TryGetProperty("id",out var id)
+            && id.ValueKind==JsonValueKind.String).Select(x=>x.GetProperty("id").GetString()!)
+            .Where(x=>x.Length is >0 and <=128 && !x.Any(char.IsControl)).Distinct().Order().Take(500).ToArray();
+    }
+
     public static async Task<string> Ask(HttpClient client, Uri endpoint, string key, string model,
         string summary, CancellationToken ct)
     {

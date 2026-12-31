@@ -1,26 +1,54 @@
-# USB Helpdesk AI 1.4.1
+# USB Helpdesk AI 1.5.0 · USB Ready
 
-Tiện ích WPF cho Windows 10/11 x64. Mở Start.exe để đọc log trên máy được phép hỗ trợ. Không cài dịch vụ, không tự sửa lỗi, không chạy lệnh từ AI.
+Ứng dụng WPF cho Windows 10/11 x64. Mặc định chỉ đọc dữ liệu tại máy và không gọi AI. Không yêu cầu cài dịch vụ, không tự xin quyền quản trị, không chạy lệnh do AI tạo.
 
-## V1.4.1 · Ổn định chẩn đoán
+## Thử trong 5 phút
+
+1. Tải artifact Windows của nhánh feature/v1.5-usb-ready tại [GitHub Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions). Giải nén toàn bộ vào thư mục mới rồi mở Start.exe bằng tài khoản thường. Xem trạng thái hai kênh log, RAM, CPU và gói offline.
+2. Chọn **Treo máy**, chọn khoảng 24 giờ. Nếu có giờ sự cố, nhập giờ địa phương theo yyyy-MM-dd HH:mm trong khoảng quét. Chọn **Quét theo triệu chứng**. Ứng dụng đọc lại log rồi kiểm tra SMART, driver và CPU/RAM. Bấm Hủy giữa chừng để kiểm tra việc giữ ca cũ.
+3. Tab **Ưu tiên** cho tối đa 5 nhóm sự kiện và các kiểm tra cần xem. Ưu tiên Critical và các cặp nguồn/mã quan trọng, sau đó xét sự kiện trong ±15 phút, triệu chứng, mức độ và độ mới. Độ liên quan là chỉ báo định tính. Nếu thiếu quyền, thiếu dữ liệu hoặc có nhóm bị lược, không suy diễn rằng máy khỏe. Mỗi phép kiểm tra bổ sung chờ tối đa 22 giây, lời gọi hệ thống bị kẹt có thể kết thúc muộn hơn mà không ghi đè kết quả.
+4. Chọn **Sự kiện** để xem bằng chứng nội bộ. Tại **Tra cứu**, tìm Disk 153 hoặc Kernel-Power 41. Event 41 riêng lẻ chưa chứng minh hỏng nguồn. Không dùng log giả để kết luận về máy khách.
+5. Ghi nhận bằng chứng đã xác nhận, giả thuyết, cách khắc phục và việc còn lại trong **Ghi chú**. Xuất trước khi đóng hoặc quét lại. Ghi chú không gửi AI.
+
+## Chia sẻ và bảo vệ dữ liệu
+
+- **Xuất báo cáo** mặc định dùng HTML đã ẩn dữ liệu. Có thêm JSON chia sẻ và hai định dạng nội bộ cần xác nhận. Bản chia sẻ tạo từ tóm tắt chẩn đoán đã lọc, có mã ca, thời gian, tài nguyên, chỉ số kiểm tra và tối đa 20 nhóm. Loại bỏ Record ID, tên nguồn riêng, chi tiết tại máy, ghi chú, ca đính kèm, chat và nhận định AI. Kiểm tra thời gian và số liệu còn lại trước khi gửi. Không có chức năng tự gửi.
+- Trên máy khách mặc định chỉ có kho hướng dẫn. **Tra cứu → Mở kho ca** dùng mã đơn vị 1–32 ký tự ASCII, số, dấu gạch ngang hoặc gạch dưới. Dùng mã legacy để mở kho V1.4 cũ. Nhập mã chỉ chọn thư mục, không xác thực danh tính. Mỗi trang có 30 ca và trang đầu có thêm hướng dẫn. Lọc sau khi ngừng gõ 250 ms.
+- Kho và bản sao SQLite là dữ liệu nội bộ chưa mã hóa. Chỉ dùng trên ổ được tổ chức bảo vệ. Nếu không đáp ứng chính sách thì giữ kho đóng. Không lưu thông tin đăng nhập, tên khách hoặc log thô. Đóng kho và thoát hẳn ứng dụng giữa hai khách hàng. Xóa ca không đồng nghĩa xóa an toàn các bản sao. Áp dụng thời hạn giữ dữ liệu của tổ chức.
+- **Sao lưu** vào tệp mới. **Khôi phục** từ tệp tin cậy vào mã đơn vị mới chưa có DB. Chỉ chấp nhận schema 1, tối đa 64 MiB và 10.000 ca, có kiểm tra độ dài trường và thời gian. Không ghi đè dữ liệu hiện có. Kho hoạt động giới hạn 128 MiB khi tra cứu. Không chép thư mục knowledge vào gói phân phối.
+
+## Tạo USB từ máy chuẩn bị
+
+Mở bản build tin cậy, bấm **Tạo USB** và chọn thư mục đích. Công cụ không format ổ. Gói mới nằm trong thư mục riêng, chỉ lấy tệp ứng dụng theo danh mục package.json lúc build. Không chép hồ sơ, kho ca, API key hay báo cáo.
+
+- **Lite** dùng ngay cho quét, chẩn đoán theo quy tắc, tra cứu, xuất báo cáo và API.
+- **Offline** cần chuẩn bị riêng llama-server.exe Windows x64 CPU, DLL cùng thư mục và một model GGUF đầy đủ. Kiểm tra checksum của nhà cung cấp, nguồn gốc và giấy phép trên máy tin cậy. Chọn EXE và GGUF, nhập đúng phiên bản runtime. Chỉ dùng thư mục chứa DLL đã duyệt. Ứng dụng kiểm tra dung lượng, PE x64, dấu định dạng GGUF, lập offline.json rồi kiểm tra toàn bộ tệp. Không tự tải hoặc phân phối lại model.
+- Lưu mã SHA-256 hiển thị ở nơi riêng do IT quản lý. Mã này không phải mật khẩu. Khi dùng OFFLINE hoặc AUTO, dán mã vào ô Offline. Xác minh trước rồi thử hỏi bằng dữ liệu được phép. Nếu thiếu hoặc thay đổi bất kỳ tệp nào trong engine/models, lệnh chạy bị chặn. Xác minh gói không chứng minh model tương thích CPU hoặc trả lời đúng. Phiên bản do người chuẩn bị khai báo. Ứng dụng chưa có chữ ký số. Danh mục tệp không thay thế xác thực nguồn bản build.
+- Mặc định dừng model sau mỗi lượt. Có thể chọn giữ model tối đa hai phút rỗi, dừng thủ công, hoặc thoát app. Không tháo USB trong lúc đọc model. Khi đổi model hoặc DLL cần tạo lại gói và cấp lại mã.
+
+## Kiểm chứng trước khi phát hành
+
+GitHub Actions chạy kiểm thử logic, khởi động WPF, đọc log, thử SQLite, chạy các probe, tạo và mở bản Lite từ thư mục tạm. Phép thử đóng gói offline dùng mẫu PE và GGUF giả để kiểm tra tính toàn vẹn, không thực thi mẫu. API được giả lập. Trước khi bán cần thử USB vật lý trên Windows 10/11 với máy RAM 4/8/16 GB, quyền thường, chính sách doanh nghiệp, mạng chập chờn, API thật và model thật. Ghi thời gian quét, lỗi quyền, thời gian nạp model và đối chứng từng ca với Event Viewer. Không dùng dữ liệu khách hàng để demo công khai.
+
+## Chi tiết kỹ thuật và chuẩn bị thủ công
 
 Bản sửa từ V1.4.0 giữ ca cũ khi hủy hoặc không đọc được cả hai kênh. Các sự kiện được gom không phân biệt chữ hoa của nguồn. Cấp độ là mức cao nhất của nhóm, Record là bản ghi mới nhất. Nhóm quan trọng được xếp trước khi lấy 20 nhóm gửi AI. Other-01, Other-02 chỉ có ý nghĩa trong lần quét hiện tại.
 
 Không chạy engine nếu chưa xác minh gói. Trên máy chuẩn bị tin cậy, kiểm tra nguồn, checksum, giấy phép engine, DLL và GGUF trước khi tạo manifest. Đặt tệp trực tiếp vào engine và models. Chạy PowerShell từ thư mục chứa Start.exe với lệnh **./Prepare-Offline.ps1 -RuntimeVersion bXXXX** (thay bằng phiên bản thật). Giữ mã SHA-256 trả về ở nơi riêng do IT quản lý. Mỗi phiên, nhập mã này vào ô Offline. Không dùng mã do USB tự cung cấp. Thay tệp phải chuẩn bị lại gói. Manifest xác nhận tính toàn vẹn so với mã IT cấp, không chứng thực nhà phát hành.
 
-## V1.4.0 · Tra cứu và lưu ca trên USB
+## Tra cứu và lưu ca trên USB
 
 Chọn **Tra cứu** sau khi mở Start.exe. Nếu có số bên cạnh tên tab, đó là số hướng dẫn và ca trùng sự kiện. Không cần Internet, API key hay model để sử dụng kho.
 
 1. Tìm theo Event ID như 41 hoặc 153, mã BSOD như 0x9F, mã Windows như 0x80070005, hoặc cụm từ tiếng Việt không dấu như “tat may”. Có 16 mục sự kiện, 3 mã BSOD và 3 mã Windows bằng tiếng Việt và tiếng Anh. Mã BSOD cần nhập thủ công nếu chưa có trong ghi chú.
 2. Chọn **Khớp log hiện tại** để so kênh, nguồn và Event ID. Chọn thêm **Ca đã lưu** để chỉ xem các ca trước. Khớp sự kiện không chứng minh cùng nguyên nhân. Hai bộ lọc kết hợp theo điều kiện AND.
-3. Sau khi xác minh cách khắc phục, chọn **+ Lưu ca**, nhập triệu chứng, nguyên nhân và cách xử lý thành công. Có thể liên kết một sự kiện của lần quét hiện tại. Ca không liên kết vẫn tìm được bằng từ khóa. Chỉ các ca do người dùng nhập mới sửa hoặc xóa được.
+3. Mở kho ca. Sau khi xác minh cách khắc phục, chọn **+ Lưu ca**, nhập triệu chứng, nguyên nhân và cách xử lý thành công. Có thể liên kết một sự kiện của lần quét hiện tại. Ca không liên kết vẫn tìm được bằng từ khóa. Chỉ các ca do người dùng nhập mới sửa hoặc xóa được.
 4. Muốn AI xét một mục, chọn **Kèm lần hỏi AI tới**, xem phần Reference trong Dữ liệu gửi AI rồi chọn Phân tích AI hoặc Hỏi AI. Chỉ tiêu đề và nội dung mục được chọn được thêm vào yêu cầu. Lựa chọn hết hiệu lực sau một lần thử, kể cả khi từ chối gửi, lỗi hoặc hủy. AUTO có thể dùng cùng yêu cầu cho model trên USB. Có thể bỏ đính kèm trước khi hỏi.
 5. Kiểm tra lại nội dung AI trả lời trước khi chia sẻ. Báo cáo không chép cả kho ca, nhưng phần nhận định AI hoặc lượt chat được gửi tiếp có thể nhắc lại thông tin trong tài liệu đã chọn.
 
 ### Giữ dữ liệu khi đổi bản
 
-- Lần đầu lưu ca sẽ tạo knowledge/cases.db cạnh Start.exe. Tệp SQLite không được mã hóa. Tránh dữ liệu nhận dạng khách hàng, mật khẩu, khóa API hoặc nội dung log thô. Chỉ dùng USB được phép và lưu giữ theo quy định nội bộ.
+- Lần đầu lưu ca sẽ tạo knowledge/org-MÃ/cases.db (legacy dùng knowledge/cases.db) cạnh Start.exe. Tệp SQLite không được mã hóa. Tránh dữ liệu nhận dạng khách hàng, mật khẩu, khóa API hoặc nội dung log thô. Chỉ dùng USB được phép và lưu giữ theo quy định nội bộ.
 - Khi nâng cấp, đóng mọi cửa sổ ứng dụng, sao lưu thư mục knowledge, giải nén bản mới vào thư mục riêng rồi chép knowledge sang. Không chép đè lên kho khác. Giữ lại cả engine và models nếu đang dùng AI offline. Bản build không chứa kho ca của người dùng.
 - USB chỉ đọc vẫn tra cứu được tài liệu cài sẵn. Nếu kho lỗi hoặc đang bị khóa, giữ bản gốc và dùng Tải lại sau khi kiểm tra quyền đọc. Không tải cases.db lên GitHub. Nếu dùng chung USB giữa nhiều người, bấm Tải lại trước khi sửa ca.
 - Trên Windows, app sử dụng winsqlite3 của hệ điều hành. Test trên Linux dùng libsqlite3.so.0. GitHub Actions kiểm tra cả việc tạo và đọc kho tạm khi chạy Start.exe.
@@ -43,8 +71,8 @@ Giải nén vào thư mục mới. Mở Start.exe, chờ đọc log rồi chọn
 
 1. Chạy với quyền thường. So CPU và RAM với Task Manager, mã thoát với Services và Event Viewer. SMART có thể bị giới hạn bởi driver, máy ảo hoặc quyền đọc.
 2. Hủy trong lúc quét. Kết quả trước đó được giữ nguyên, việc hủy có thể đợi truy vấn WMI kết thúc. Quét lại thành công sẽ xóa lịch sử chat cũ.
-3. Kiểm tra Dữ liệu gửi AI trước khi phân tích. Phần tóm tắt chỉ gồm các chỉ số và trạng thái. Báo cáo HTML/JSON lưu cả tên driver, dịch vụ và thông tin chi tiết tại máy, nên cần bảo quản nội bộ.
-4. Dùng BUILD.txt khi báo lỗi. Nhánh thử nghiệm hotfix/v1.4-stability kế thừa feature/v1.4-knowledge-base.
+3. Kiểm tra Dữ liệu gửi AI trước khi phân tích. Phần tóm tắt chỉ gồm các chỉ số và trạng thái. Báo cáo nội bộ HTML/JSON lưu cả tên driver, dịch vụ và thông tin chi tiết tại máy, nên cần bảo quản nội bộ.
+4. Dùng BUILD.txt khi báo lỗi. Nhánh thử nghiệm feature/v1.5-usb-ready kế thừa hotfix/v1.4-stability.
 
 ## Hỏi đáp từ V1.2
 
@@ -53,8 +81,8 @@ Giải nén vào thư mục mới. Mở Start.exe, chờ đọc log rồi chọn
 1. Mở BUILD.txt để kiểm tra phiên bản và commit. Giải nén riêng từng bản. Chọn endpoint và model hoặc chuẩn bị engine và models như bên dưới.
 2. Mở tab **Hỏi AI** sau khi quét và thử hỏi “Sự kiện nào gần nhất có thể liên quan đến lúc máy treo?”. Có thể hỏi trực tiếp hoặc bấm Phân tích AI trước.
 3. Với câu tiếp theo, chọn **Kèm 2 lượt gần nhất** nếu cần. Kiểm tra hộp xác nhận khi dùng API. Phần Previous chỉ giữ tối đa 180 ký tự mỗi câu hỏi và 450 ký tự mỗi câu trả lời. Tùy chọn này mặc định tắt. Lịch sử có thể chứa dữ liệu từ model khác. Đừng nhập khóa, tên khách hàng hoặc nội dung nhạy cảm. AUTO chuyển sang offline nếu từ chối gửi.
-4. Thử Xóa chat, Quét lại, đổi ngôn ngữ hoặc chạy kiểm tra bổ sung. Mỗi thao tác này xóa hội thoại và nhận định cũ. Chat giữ tối đa 10 lượt trong RAM. Chỉ phần Phân tích AI tổng quan gần nhất được xuất cùng dữ liệu chẩn đoán. Câu hỏi và trả lời chat không nằm trong báo cáo.
-5. Thử từ chối gửi trong ONLINE, ngắt mạng khi dùng OFFLINE và xuất HTML/JSON. Khi chạy offline ứng dụng nạp lại model mỗi lượt nên có thể chậm. Kiểm thử tự động dùng API giả lập.
+4. Thử Xóa chat, Quét lại, đổi ngôn ngữ hoặc chạy kiểm tra bổ sung. Mỗi thao tác này xóa hội thoại và nhận định cũ. Chat giữ tối đa 10 lượt trong RAM. Trong báo cáo nội bộ, chỉ phần Phân tích AI tổng quan gần nhất được xuất cùng dữ liệu chẩn đoán. Câu hỏi và trả lời chat không nằm trong báo cáo.
+5. Thử từ chối gửi trong ONLINE, ngắt mạng khi dùng OFFLINE và xuất HTML/JSON. Nếu không giữ model, ứng dụng nạp lại model mỗi lượt nên có thể chậm. Kiểm thử tự động dùng API giả lập.
 
 ## Kiểm tra bổ sung từ V1.1
 
@@ -71,9 +99,9 @@ Chọn lần build đúng nhánh trong Actions. Giải nén vào thư mục mớ
 
 ## Lấy bộ chạy
 
-- Vào [Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions), chọn lần chạy Windows portable thành công, tải artifact USB-Helpdesk-AI-v1.4.1-win-x64-… khi đã đăng nhập GitHub. Giải nén **toàn bộ** vào thư mục riêng trên USB. Giữ nguyên DLL cạnh Start.exe.
-- Hoặc tải [mã nguồn ZIP](https://github.com/peppa2k3/usb_helpdesk_ai/archive/refs/heads/hotfix/v1.4-stability.zip), giải nén trên máy build Windows có .NET SDK 10 x64. Mở PowerShell ở thư mục chứa build.ps1, chạy ./build.ps1 và chép toàn bộ nội dung out lên USB. Đổi tên out cũ trước khi build lại. Máy khách không cần SDK.
-- Nếu chính sách chặn script, có thể dùng trực tiếp hai lệnh dưới đây từ thư mục dự án và tự tạo thư mục engine, models trong out. Chỉ dùng thư mục đích mới.
+- Vào [Actions](https://github.com/peppa2k3/usb_helpdesk_ai/actions), chọn lần chạy Windows portable thành công, tải artifact USB-Helpdesk-AI-v1.5.0-win-x64-… khi đã đăng nhập GitHub. Giải nén **toàn bộ** vào thư mục riêng trên USB. Giữ nguyên DLL cạnh Start.exe.
+- Hoặc tải [mã nguồn ZIP](https://github.com/peppa2k3/usb_helpdesk_ai/archive/refs/heads/feature/v1.5-usb-ready.zip), giải nén trên máy build Windows có .NET SDK 10 x64. Mở PowerShell ở thư mục chứa build.ps1, chạy ./build.ps1 và chép toàn bộ nội dung out lên USB. Đổi tên out cũ trước khi build lại. Máy khách không cần SDK.
+- Nếu chính sách chặn script, có thể dùng trực tiếp hai lệnh dưới đây từ thư mục dự án và tự tạo thư mục engine, models trong out. Chỉ dùng thư mục đích mới. Build thủ công không có package.json nên cần dùng build.ps1 để bật Tạo USB.
 
 ~~~powershell
 dotnet run --project tests -c Release
@@ -84,11 +112,13 @@ dotnet publish src -c Release -r win-x64 --self-contained true -o out -p:DebugTy
 
 1. Cắm USB, mở Start.exe bằng tài khoản thường. Xem System và Application trong 24 giờ qua. Chọn 6, 24, 72 hoặc 168 giờ rồi nhấn Quét lại. Khi đổi ngôn ngữ ứng dụng quét lại và xóa kết quả AI cũ. Xuất báo cáo trước nếu cần giữ lại.
 2. Mỗi kênh lấy tối đa 500 sự kiện Critical, Error, Warning mới nhất. Ứng dụng gom theo kênh, nguồn và ID, hiển thị giờ UTC gần nhất, số lần và gợi ý. Đối chiếu với thời điểm người dùng gặp lỗi. Nếu báo thiếu quyền, nhờ quản trị viên cấp quyền đọc log phù hợp. Không chạy USB chưa xác minh với quyền quản trị.
-3. Kiểm tra tab Dữ liệu gửi AI. Chỉ tối đa 20 nhóm gần nhất, thời gian, dung lượng trống, trạng thái thu thập và ngôn ngữ được đưa vào phần dữ liệu chẩn đoán. Nguồn ngoài danh sách cho phép đổi thành other. Không lấy nội dung thông báo, tên máy, tên tài khoản hay log Security. Giá trị -1 là không đọc được.
+3. Kiểm tra tab Dữ liệu gửi AI. Chỉ tối đa 20 nhóm ưu tiên, thời gian, dung lượng trống, trạng thái thu thập và ngôn ngữ được đưa vào phần dữ liệu chẩn đoán. Nguồn ngoài danh sách cho phép đổi thành bí danh Other-XX. Không lấy nội dung thông báo, tên máy, tên tài khoản hay log Security. Giá trị -1 là không đọc được.
 4. Chọn chế độ và nhấn Phân tích AI. Xác minh kết luận trong Event Viewer. Ví dụ Kernel-Power 41 chỉ ghi nhận tắt máy bất thường.
-5. Xuất HTML hoặc JSON qua hộp thoại lưu. Báo cáo có tên nguồn đầy đủ và nhận định AI, cần lưu trữ theo chính sách công ty. Đóng ứng dụng trước khi tháo USB.
+5. Xuất HTML hoặc JSON qua hộp thoại lưu. Báo cáo nội bộ có tên nguồn đầy đủ và nhận định AI, cần lưu trữ theo chính sách công ty. Đóng ứng dụng trước khi tháo USB.
 
 ## Cấu hình AI
+
+Chọn ONLINE hoặc LAN để hiện thông số. Nút kiểm tra gọi GET /models sau khi xác nhận và gửi khóa nếu có, không gửi chẩn đoán, không kiểm tra khả năng chat hay tiền trong tài khoản. Nếu nhà cung cấp không hỗ trợ, điền Model ID thủ công. Từng profile giữ URL, model và khóa riêng trong phiên. Quên khóa phiên xóa khóa và cache. Không lưu khóa liên phiên trên USB hay máy khách.
 
 | Chế độ | Hành vi |
 | --- | --- |
@@ -104,7 +134,7 @@ Giao thức POST Base URL + /chat/completions, Bearer, messages system/user, ph�
 1. Tải gói Windows x64 CPU phù hợp CPU máy khách từ [llama.cpp Releases](https://github.com/ggml-org/llama.cpp/releases). Giải nén llama-server.exe cùng toàn bộ DLL vào out/engine hoặc engine cạnh Start.exe. Kiểm tra nguồn gốc, checksum và yêu cầu runtime của gói.
 2. Tải một model Instruct GGUF một tệp, ví dụ [Qwen2.5-1.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/tree/main). Chép tệp .gguf vào models cạnh Start.exe. Kiểm tra giấy phép trước khi phân phối. Không dùng model chia nhiều phần. Model và runtime không nằm trong bản build.
 3. Tạo manifest và nhập SHA-256 theo hướng dẫn đầu trang. Chọn OFFLINE trên máy thử đã ngắt mạng. Agent chọn tệp lớn nhất thỏa RAM trống lớn hơn 2304 MiB + 1,15 lần kích thước tệp. Đây là ước lượng. Nếu máy thiếu RAM, ứng dụng vẫn cho đọc log và xuất báo cáo. Máy yếu nên dùng model nhỏ.
-4. llama-server chỉ lắng nghe 127.0.0.1 trên cổng tạm, dùng khóa ngẫu nhiên, CPU tối đa 6 luồng, context 4096. Chờ nạp tối đa 3 phút và trả lời tối đa 5 phút. Sau khi hoàn tất hoặc hủy, ứng dụng dừng tiến trình do nó tạo. Nếu Windows đóng ứng dụng đột ngột, kiểm tra tiến trình còn sót trước khi tháo USB.
+4. llama-server chỉ lắng nghe 127.0.0.1 trên cổng tạm, dùng khóa ngẫu nhiên, CPU tối đa 6 luồng, context 4096. Chờ nạp tối đa 3 phút và trả lời tối đa 5 phút. Khi không giữ model, sau khi hoàn tất hoặc hủy, ứng dụng dừng tiến trình do nó tạo. Nếu Windows đóng ứng dụng đột ngột, kiểm tra tiến trình còn sót trước khi tháo USB.
 
 ## Kiểm tra trước khi triển khai
 

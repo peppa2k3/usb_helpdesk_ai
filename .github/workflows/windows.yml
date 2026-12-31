@@ -29,8 +29,11 @@ jobs:
         shell: pwsh
         run: |
           $app = Start-Process -FilePath ./out/Start.exe -ArgumentList '--smoke-test' -PassThru
-          if (!$app.WaitForExit(120000)) { $app.Kill(); throw "Smoke test timed out" }
-          if ($app.ExitCode -ne 0) { throw "Smoke test failed" }
+          if (!$app.WaitForExit(285000)) { $app.Kill(); throw "Smoke test timed out" }
+          if ($app.ExitCode -ne 0) {
+            if (Test-Path ./out/smoke-error.txt) { Get-Content ./out/smoke-error.txt }
+            throw "Smoke test failed"
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.package.outputs.artifact }}
